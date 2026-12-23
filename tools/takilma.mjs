@@ -1,0 +1,14 @@
+// Takılan karelerin nedeni: node tools/takilma.mjs <bolum> <metre> <sn>. 30 ms üstü karelerde GPU nesnesi kuruluşu ve işlemci dökümü.
+import { chromium } from 'playwright';
+const [m, k, sn = 20] = process.argv.slice(2);
+const b = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-unsafe-webgpu', '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--mute-audio'] });
+const p = await b.newPage({ viewport: { width: 1600, height: 900 } });
+await p.addInitScript(() => { window.SAY = {}; const D = GPUDevice.prototype; for (const f of ['createShaderModule', 'createRenderPipeline', 'createRenderPipelineAsync', 'createBuffer', 'createTexture', 'createBindGroup']) { const o = D[f]; D[f] = function (...a) { const t = performance.now(), r = o.apply(this, a); const s = (SAY[f] ??= [0, 0, 0]); s[0]++; s[1] += performance.now() - t; s[2] += a[0].size ?? 0; if (f.startsWith('createRenderP')) (window.PIPE ??= []).push(a[0].label); return r; }; } const W = GPUQueue.prototype.writeBuffer; GPUQueue.prototype.writeBuffer = function (...a) { const s = (SAY.writeBuffer ??= [0, 0, 0]); s[0]++; s[2] += a[4] ?? a[2].byteLength; return W.apply(this, a); }; });
+await p.goto(`http://localhost:${process.env.PORT ?? 5199}/?bolum=${m}&metre=${k}&oynat=1&oto=usta`); await p.waitForFunction(() => window.HAZIR === true, null, { timeout: 60000 });
+const c = await p.context().newCDPSession(p); await c.send('Profiler.enable'); await c.send('Profiler.setSamplingInterval', { interval: 500 }); await c.send('Profiler.start');
+const r = await p.evaluate(async (sn) => { const out = [], o = OYUN.dongu.bind(OYUN); let son = performance.now(), cpu = 0; OYUN.S.r.setAnimationLoop((t) => { const n = performance.now(); if (n - son > 30) out.push({ ara: Math.round(n - son), cpu: Math.round(cpu), s: Math.round(OYUN.sim.d.s), t: n, say: window.ONCE, pipe: window.PIPE?.slice(0, 6) }); son = n; window.SAY = {}; window.PIPE = []; o(t); cpu = performance.now() - n; window.ONCE = Object.fromEntries(Object.entries(SAY).map(([k, v]) => [k, v.map((x) => Math.round(x))])); }); await new Promise((c) => setTimeout(c, sn * 1000)); return { out, simdi: performance.now() }; }, +sn);
+const { profile: P } = await c.send('Profiler.stop'); const say = new Map(), dugum = new Map(P.nodes.map((n) => [n.id, n]));
+for (const h of r.out) console.log(JSON.stringify(h));
+// Takılan karelerin içindeki örnekler
+let t = P.startTime; const son = P.endTime, kay = r.simdi * 1000 - son; P.samples.forEach((id, i) => { t += P.timeDeltas[i]; const ms = (t + kay) / 1000; if (!r.out.some((h) => ms > h.t - h.ara - 8 && ms < h.t + 2)) return; const n = dugum.get(id).callFrame, a = n.functionName + ' ' + n.url.split('/').pop().slice(0, 30) + ':' + n.lineNumber; say.set(a, (say.get(a) ?? 0) + P.timeDeltas[i] / 1000); });
+for (const [a, v] of [...say].sort((x, y) => y[1] - x[1]).slice(0, 22)) console.log(v.toFixed(0).padStart(6), a); await b.close();

@@ -1,0 +1,97 @@
+import * as THREE from 'three/webgpu';
+import type { Kare } from '../contracts/sahne';
+import { ortakGurultu } from '../render/dokular';
+import { ara, kar01, rng } from '../core/rng';
+import { yukseklikTek } from '../track/arazi';
+import { IsikMalzeme, ileri, lambaIsigi, T, U } from './ortak';
+const { attribute, cameraPosition, cross, dot, float, length, max, min, mix, mod, normalize, positionGeometry, positionWorld, smoothstep, texture, uniform, uv, varying, vec2, vec3, vec4 } = T;
+
+const kart = (g: THREE.InstancedBufferGeometry) => {
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0]), 3));
+  g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]), 2)); g.setIndex([0, 1, 2, 0, 2, 3]); return g;
+};
+/** Kamerayı saran hacimde kar tanesi ve buz tozu. Dünyaya bağlıdır; hızlanınca çizgiye döner. */
+export class HavaKari {
+  mesh: THREE.Mesh; private geo = kart(new THREE.InstancedBufferGeometry()); private miktar = uniform(1); private cizgi = uniform(1); private akis = uniform(new THREE.Vector3()); private pul = uniform(0.5);
+  private o = 1; readonly kap = 3400;
+  constructor() {
+    const r = rng(5), v = new Float32Array(this.kap * 4); for (let i = 0; i < v.length; i++) v[i] = r();
+    this.geo.setAttribute('aT', new THREE.InstancedBufferAttribute(v, 4)); this.geo.instanceCount = this.kap;
+    const a = attribute('aT', 'vec4'), kutu = vec3(24, 11, 24);
+    const sal = vec3(T.sin(U.saat.mul(a.w.mul(1.3).add(0.5)).add(a.x.mul(40))), T.sin(U.saat.mul(0.9).add(a.z.mul(50))).mul(0.4), T.cos(U.saat.mul(a.w.add(0.6)).add(a.y.mul(40)))).mul(0.35);
+    const ham = a.xyz.mul(kutu).add(this.akis).add(sal).sub(cameraPosition);
+    const rel = mod(ham.add(kutu.mul(0.5)), kutu).sub(kutu.mul(0.5)), p = rel.add(cameraPosition), uzak = length(rel);
+    const buz = T.step(a.w, this.pul); // buz tozu: küçük ve kıvılcımlı; diğerleri pamuksu tane
+    const ham2 = mix(a.w.mul(0.005).add(0.0045), a.w.mul(0.0025).add(0.003), buz), boy = max(ham2, uzak.mul(0.0012));
+    const hiz = U.ruzgar.sub(vec3(0, 0.9, 0)).sub(U.kamHiz), bh = length(hiz).max(0.01), yon = hiz.div(bh);
+    const uzun = min(max(bh.sub(3), 0).mul(0.0085), 0.22).mul(this.cizgi), tam = uzun.add(boy.mul(2));
+    const yan = normalize(cross(yon, rel).add(vec3(0, 1e-4, 0)));
+    const konum = p.add(yon.mul(positionGeometry.x.mul(tam))).add(yan.mul(positionGeometry.y.mul(boy).mul(2)));
+    const kenar = float(1).sub(smoothstep(8.5, 11.8, length(rel.xz))).mul(float(1).sub(smoothstep(4.2, 5.4, rel.y.abs()))).mul(smoothstep(1.6, 4.5, uzak));
+    const parla = T.sin(a.x.mul(91).add(U.saat.mul(a.y.mul(6).add(3)))).mul(0.5).add(0.5).pow(5);
+    const oranU = varying(tam.div(boy.mul(2))), v2 = varying(vec4(kenar.mul(ham2.div(boy).pow(1.3)).div(uzun.div(boy.mul(2)).mul(0.3).add(1)).mul(T.step(T.fract(a.w.mul(37.7)), this.miktar)), parla, buz, 0));
+    const m = new IsikMalzeme({ transparent: true, depthWrite: false });
+    const q = vec2(uv().x.sub(0.5).abs().mul(oranU).sub(oranU.sub(1).mul(0.5)).max(0), uv().y.sub(0.5));
+    m.positionNode = konum; m.normalNode = vec3(0, 0.6, 0.8); m.colorNode = vec4(vec3(0.95), float(1).sub(smoothstep(0.08, 0.5, length(q))).mul(v2.x).mul(mix(float(0.8), float(0.95), v2.z)));
+    m.yanit = () => vec3(1).mul(ileri(20).mul(mix(float(0.9), v2.y.mul(5).add(0.5), v2.z)).add(0.14)); m.ortam = vec3(0.92); m.ek = lambaIsigi(positionWorld).mul(0.9);
+    this.mesh = new THREE.Mesh(this.geo, m); this.mesh.frustumCulled = false; this.mesh.receiveShadow = true; this.mesh.renderOrder = 8;
+  }
+  oranAyarla(o: number) { this.o = Math.min(1, o / 1.3); this.geo.instanceCount = Math.round(this.kap * this.o); }
+  guncelle(dt: number, s: number) {
+    const w = U.ruzgar.value as THREE.Vector3, a = this.akis.value as THREE.Vector3;
+    a.x += w.x * dt; a.y -= 0.9 * dt; a.z += w.z * dt;
+    // Kutu katları atılır: kayan nokta duyarlığı uzun oyunda bozulmaz
+    a.x %= 24; a.y %= 11; a.z %= 24;
+    const orman = kar01(1000, 1200, s), koy = kar01(2050, 2200, s), sehir = kar01(2950, 3080, s);
+    this.miktar.value = ara(ara(ara(0.95, 0.5, orman), 0.4, koy), 0.75, sehir); this.pul.value = ara(ara(0.78, 0.6, orman), 0.25, Math.max(koy, sehir));
+  }
+}
+/** Zirvede yüzeyi yalayan, yana savrulan rüzgâr karı: araziye uyan, güneşi geçiren ince şeritler */
+export class YerKari {
+  mesh: THREE.Mesh; private kap = 96; private n = 96; private geo = new THREE.InstancedBufferGeometry(); private tampon: THREE.InstancedInterleavedBuffer; private v = new Float32Array(96 * 12);
+  private r = rng(91); private sira = 0; private birik = 0; private guc = uniform(1);
+  constructor() {
+    const B = 14, p: number[] = [], t: number[] = [], ix: number[] = [];
+    for (let i = 0; i <= B; i++) for (let j = 0; j < 2; j++) { p.push(i / B, j - 0.5, 0); t.push(i / B, j); if (i < B && !j) { const a = i * 2; ix.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); } }
+    this.geo.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); this.geo.setAttribute('uv', new THREE.Float32BufferAttribute(t, 2)); this.geo.setIndex(ix);
+    for (let i = 0; i < this.kap; i++) this.v[i * 12 + 3] = -1e4;
+    this.tampon = new THREE.InstancedInterleavedBuffer(this.v, 12); this.tampon.setUsage(THREE.DynamicDrawUsage);
+    ['yA', 'yB', 'yC'].forEach((n, i) => this.geo.setAttribute(n, new THREE.InterleavedBufferAttribute(this.tampon, 4, i * 4))); this.geo.instanceCount = this.kap;
+    // yA: başlangıç x, z, tohum, t0 · yB: yol boyunca 4 kot · yC: yön x, z, yol, ömür
+    const a = attribute('yA', 'vec4'), b = attribute('yB', 'vec4'), c = attribute('yC', 'vec4'), yas = U.saat.sub(a.w), n = yas.div(c.w).clamp(0, 1);
+    const boyu = a.z.mul(5).add(5.5), f = n.mul(c.z.sub(boyu)).add(positionGeometry.x.mul(boyu)).div(c.z); // 0..1 yol üzerinde
+    const g = f.mul(3).clamp(0, 2.999), i0 = g.floor(), k = g.sub(i0);
+    const k0 = mix(b.x, b.y, i0.clamp(0, 1)), y0 = mix(k0, b.z, i0.sub(1).clamp(0, 1)), y1 = mix(mix(b.y, b.z, i0.clamp(0, 1)), b.w, i0.sub(1).clamp(0, 1));
+    const yonV = vec3(c.x, 0, c.y), taban = mix(y0, y1, k), dal = T.sin(f.mul(19).add(a.z.mul(40)).add(U.saat.mul(1.7))).mul(0.35);
+    const orta = vec3(a.x, 0, a.y).add(yonV.mul(f.mul(c.z))).add(vec3(c.y.negate(), 0, c.x).mul(dal)).add(vec3(0, taban.add(0.12), 0));
+    const gor = cameraPosition.sub(orta), bakV = normalize(gor), en = a.z.mul(0.4).add(0.55);
+    const yan = normalize(vec3(0, 1, 0).add(vec3(c.y.negate(), 0, c.x).mul(a.z.sub(0.5).mul(1.2)))), konum = orta.add(yan.mul(positionGeometry.y.add(0.22).mul(en)));
+    const vv = varying(vec4(f.mul(c.z), a.z, taban, float(1).sub(smoothstep(0.7, 1, n)).mul(smoothstep(0, 0.25, n)).mul(T.step(0, yas)).mul(T.step(yas, c.w)).mul(smoothstep(3, 9, length(gor))).mul(float(1).sub(smoothstep(0.75, 0.97, dot(bakV, yonV).abs())))));
+    const gd = ortakGurultu(), q = uv();
+    const n1 = texture(gd, vec2(vv.x.mul(0.05).sub(U.saat.mul(0.22)).add(vv.y.mul(7)), q.y.mul(0.3).add(vv.y.mul(3)))).g, n2 = texture(gd, vec2(vv.x.mul(0.16).sub(U.saat.mul(1.0)), q.y.mul(0.55).add(vv.y))).b;
+    const ucu = smoothstep(0, 0.3, q.x).mul(float(1).sub(smoothstep(0.6, 1, q.x))), dik = smoothstep(0, 0.2, q.y).mul(float(1).sub(q.y).pow(2));
+    const alfa = smoothstep(0.34, 0.72, n1.mul(0.6).add(n2.mul(0.5))).mul(ucu).mul(dik).mul(vv.w).mul(this.guc).mul(1.25).mul(smoothstep(-0.02, 0.16, positionWorld.y.sub(vv.z)));
+    const m = new IsikMalzeme({ transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true });
+    m.positionNode = konum; m.normalNode = vec3(0, 0.8, 0.6); m.colorNode = vec4(vec3(0.95), alfa); m.yanit = () => vec3(1).mul(ileri(14).mul(0.95).add(0.12)); m.ortam = vec3(0.95);
+    this.mesh = new THREE.Mesh(this.geo, m); this.mesh.frustumCulled = false; this.mesh.receiveShadow = true; this.mesh.renderOrder = 5;
+  }
+  oranAyarla(o: number) { this.n = Math.min(this.kap, Math.round(this.kap * o)); this.geo.instanceCount = this.n; this.sira %= this.n; }
+  guncelle(k: Kare, dt: number, tasi: boolean) {
+    const g = 1 - kar01(860, 1060, k.d.s); this.mesh.visible = g > 0.01; this.guc.value = g; if (!this.mesh.visible) return;
+    const w = U.ruzgar.value as THREE.Vector3, W = Math.hypot(w.x, w.z), dx = w.x / W, dz = w.z / W;
+    this.birik += tasi ? this.n : (dt * this.n) / 2.3;
+    const bas = this.sira; let say = 0;
+    while (this.birik >= 1 && say < this.n) {
+      this.birik--; say++;
+      const i = this.sira, o = i * 12, r = this.r; this.sira = (this.sira + 1) % this.n;
+      // Kameranın önünde, hız yönünde önde bir alana doğur
+      const uz = 3 + Math.pow(r(), 1.3) * 52, yn = (r() - 0.5) * (14 + uz * 0.9), h = k.d.hareketYonu, yol = 13 + r() * 5, om = 1.7 + r() * 1.1;
+      const x = k.d.x + Math.sin(h) * uz + Math.cos(h) * yn - dx * yol * 0.5, z = k.d.z - Math.cos(h) * uz + Math.sin(h) * yn - dz * yol * 0.5, v = this.v;
+      v[o] = x; v[o + 1] = z; v[o + 2] = r(); v[o + 3] = U.saat.value - (tasi ? r() * om : 0);
+      for (let j = 0; j < 4; j++) v[o + 4 + j] = yukseklikTek(x + dx * yol * j / 3, z + dz * yol * j / 3);
+      v[o + 8] = dx; v[o + 9] = dz; v[o + 10] = yol; v[o + 11] = om;
+    }
+    this.birik = Math.min(this.birik, 4);
+    if (say) { if (bas + say <= this.n) this.tampon.addUpdateRange(bas * 12, say * 12); else this.tampon.addUpdateRange(0, this.v.length); this.tampon.needsUpdate = true; }
+  }
+}

@@ -1,0 +1,7 @@
+node_modules
+dist
+goruntu/
+.DS_Store
+*.log
+.video
+teslim/Son-Teleferik-*.zip

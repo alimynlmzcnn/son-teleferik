@@ -1,0 +1,8 @@
+{
+  "name": "son-teleferik-uygulama",
+  "productName": "Son Teleferik",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Son Teleferik",
+  "main": "ana.cjs"
+}
