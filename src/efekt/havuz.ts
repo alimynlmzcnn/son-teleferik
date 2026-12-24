@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu';
-import { IsikMalzeme, ileri, lambaIsigi, pufMalzeme, pufUV, T, U } from './ortak';
-const { attribute, cameraPosition, cross, exp, float, length, max, min, mix, normalize, positionGeometry, positionWorld, smoothstep, step, uv, varying, vec2, vec3, vec4 } = T;
+import { havaKari, IsikMalzeme, T, U } from './ortak';
+import { tozDoku } from './puskurme-doku';
+const { attribute, cameraPosition, cross, dot, exp, float, floor, fract, length, max, min, mix, normalize, positionGeometry, positionWorld, sin, smoothstep, step, texture, uv, varying, vec2, vec3, vec4 } = T;
 
 const ADIM = 20;
 /** Halka tampon: CPU yalnız doğuş verisi yazar, hareket kapalı formülle vertex aşamasında çözülür. */
@@ -48,39 +49,44 @@ function yorunge() {
   const zemin = d.x.add(d.y.mul(p.x.sub(a.x))).add(d.z.mul(p.z.sub(a.z)));
   return { a, b, c, d, e, yas, canli, t, p, hiz, zemin };
 }
-/** Büyük, kabarık bulutçuklar */
+/** Savrulan toz: hız yönüne yatık, yırtık kenarlı tül parçaları. Alfası düşük tutulur; tek tek değil, üst üste binince görünür. */
 export function pufHavuzu(kap: number): Havuz {
-  const h = new Havuz(kap), y = yorunge();
+  const h = new Havuz(kap), y = yorunge(), th = y.c.w, th2 = fract(th.mul(7.31));
   const boy = mix(y.c.x, y.c.y, float(1).sub(float(1).sub(y.t).pow(2.2))).mul(y.canli);
-  const merkez = vec3(y.p.x, max(y.p.y, y.zemin.add(boy.mul(0.2))), y.p.z), uzak = length(merkez.sub(cameraPosition));
-  const yakin = smoothstep(0.7, 3.2, uzak);
-  const konum = merkez.add(U.sag.mul(positionGeometry.x.mul(boy))).add(U.yuk.mul(positionGeometry.y.mul(boy)));
-  const aci = y.c.w.mul(6.283).add(y.yas.mul(y.c.w.sub(0.5)).mul(2.4));
-  const vAci = varying(aci), vUV = varying(pufUV(uv(), aci, T.floor(y.c.w.mul(3.999))));
-  const vT = varying(vec4(y.e.xyz, y.t)), vG = varying(vec3(y.c.z.mul(yakin).mul(smoothstep(0, 0.08, y.t)).mul(float(1).sub(smoothstep(0.35, 1, y.t))), y.zemin, boy.max(0.02)));
+  const merkez = vec3(y.p.x, max(y.p.y, y.zemin.add(boy.mul(0.18))), y.p.z), uzak = length(merkez.sub(cameraPosition));
+  // Doğuş hızının ekrandaki yönü: lifler savrulma boyunca uzanır, top gibi dönmez
+  const sx = dot(y.b.xyz, U.sag), sy = dot(y.b.xyz, U.yuk), yatik = smoothstep(0.4, 3, length(vec2(sx, sy)));
+  const aci = T.atan(sy, sx.add(1e-3)).add(th.sub(0.5).mul(mix(float(6.28), float(0.7), yatik))).add(y.yas.mul(th2.sub(0.5)).mul(0.9)), c = T.cos(aci), s = sin(aci);
+  const kx = positionGeometry.x.mul(boy).mul(mix(float(1.15), float(1.75), yatik)), ky = positionGeometry.y.mul(boy).mul(0.82);
+  const konum = merkez.add(U.sag.mul(kx.mul(c).sub(ky.mul(s)))).add(U.yuk.mul(kx.mul(s).add(ky.mul(c))));
+  const no = floor(th.mul(3.999)), k0 = vec2(uv().x, mix(uv().y, float(1).sub(uv().y), step(0.5, th2))).clamp(0.01, 0.99).mul(0.5).add(vec2(T.mod(no, 2).mul(0.5), floor(no.div(2)).mul(0.5)));
+  const vUV = varying(k0), vT = varying(vec4(y.e.xyz, y.t)), vD = varying(vec4(s, c.mul(float(1).sub(step(0.5, th2).mul(2))), positionGeometry.x.mul(s).add(positionGeometry.y.mul(c)).add(0.5), 0));
+  const vG = varying(vec3(y.c.z.mul(smoothstep(1.4, 5, uzak)).mul(smoothstep(0, 0.1, y.t)).mul(float(1).sub(smoothstep(0.3, 1, y.t))), y.zemin, boy.max(0.02)));
   // Kar yüzeyiyle yumuşak kesişim: zemin düzlemi doğuşta CPU'dan gelir, derinlik kopyası gerekmez
-  const kesis = smoothstep(-0.02, 0.3, positionWorld.y.sub(vG.y).div(vG.z));
-  const m = pufMalzeme({ konum, uv: vUV, aci: vAci, renk: vT.xyz, yirt: vT.w, guc: vG.x.mul(kesis), parilti: 1.15 });
-  h.mesh = new THREE.Mesh(h.geo, m); h.mesh.frustumCulled = false; h.mesh.receiveShadow = true; h.mesh.renderOrder = 6;
+  const kesis = smoothstep(-0.02, 0.26, positionWorld.y.sub(vG.y).div(vG.z)), d = texture(tozDoku(), vUV), kab = d.x.mul(2).sub(1).mul(vD.x).add(d.y.mul(2).sub(1).mul(vD.y));
+  const esik = vT.w.mul(0.62).mul(d.a.mul(0.7).add(0.45)).add(d.a.sub(0.5).mul(0.12)).max(0), yog = d.b.sub(esik).max(0);
+  const m = new IsikMalzeme({ transparent: true, depthWrite: false, fog: false });
+  m.positionNode = konum; m.colorNode = vec4(vT.xyz, float(1).sub(exp(yog.mul(-2.6))).mul(vG.x).mul(kesis));
+  havaKari(m, vT.xyz, exp(yog.mul(-1.5)), vD.z.mul(0.4).add(kab.mul(0.35)).add(d.b.mul(0.35)).clamp(0, 1), float(0.25));
+  h.mesh = new THREE.Mesh(h.geo, m); h.mesh.name = 'puskurmeToz'; h.mesh.frustumCulled = false; h.mesh.receiveShadow = true; h.mesh.renderOrder = 6;
   return h;
 }
 /** Uçuşan ince taneler; hız yönünde uzar, güneşe karşı kıvılcımlanır */
 export function taneHavuzu(kap: number): Havuz {
   const h = new Havuz(kap), y = yorunge();
-  const uzak = length(y.p.sub(cameraPosition)), ham = mix(y.c.x, y.c.y, y.t), boy = max(ham, uzak.mul(0.0011));
-  const bag = y.hiz.sub(U.kamHiz.mul(0.35)), bh = length(bag).max(0.01), yon = bag.div(bh), uzun = min(bh.mul(0.0075), 0.13);
+  const uzak = length(y.p.sub(cameraPosition)), ham = mix(y.c.x, y.c.y, y.t), boy = max(ham, uzak.mul(0.00095));
+  const bag = y.hiz.sub(U.kamHiz.mul(0.35)), bh = length(bag).max(0.01), yon = bag.div(bh), uzun = min(bh.mul(0.0042), 0.06);
   const yan = normalize(cross(yon, cameraPosition.sub(y.p)).add(vec3(0, 1e-4, 0)));
   const var_ = y.canli.mul(step(y.zemin.sub(0.03), y.p.y));
-  const konum = y.p.add(yon.mul(positionGeometry.x.mul(uzun.add(boy.mul(2))))).add(yan.mul(positionGeometry.y.mul(boy).mul(2))).mul(var_).add(cameraPosition.mul(float(1).sub(var_)));
-  const oranU = varying(uzun.add(boy.mul(2)).div(boy.mul(2)));
-  const kis = T.sin(y.c.w.mul(97).add(y.yas.mul(y.c.w.mul(30).add(14)))).mul(0.5).add(0.5).pow(6);
-  const v = varying(vec4(y.e.xyz, y.c.z.mul(ham.div(boy).pow(1.4)).mul(float(1).sub(smoothstep(0.55, 1, y.t))).mul(smoothstep(0.4, 1.4, uzak)).div(uzun.div(boy.mul(2)).mul(0.16).add(1)))), vk = varying(kis);
-  const m = new IsikMalzeme({ transparent: true, depthWrite: false });
-  const q = vec2(uv().x.sub(0.5).abs().mul(oranU).sub(oranU.sub(1).mul(0.5)).max(0), uv().y.sub(0.5));
-  const alfa = float(1).sub(smoothstep(0.12, 0.5, length(q))).mul(v.w);
-  m.positionNode = konum; m.normalNode = vec3(0, 0.6, 0.8); m.colorNode = vec4(v.xyz, alfa);
-  m.yanit = () => v.xyz.mul(ileri(18).mul(vk.mul(3.4).add(0.8)).add(0.17));
-  m.ortam = v.xyz; m.ek = v.xyz.mul(lambaIsigi(positionWorld)).mul(vk.add(0.6));
-  h.mesh = new THREE.Mesh(h.geo, m); h.mesh.frustumCulled = false; h.mesh.receiveShadow = true; h.mesh.renderOrder = 7;
+  const konum = y.p.add(yon.mul(positionGeometry.x.mul(uzun.add(boy.mul(2.4))))).add(yan.mul(positionGeometry.y.mul(boy).mul(2.4))).mul(var_).add(cameraPosition.mul(float(1).sub(var_)));
+  const oranU = varying(uzun.add(boy.mul(2.4)).div(boy.mul(2.4)));
+  const kis = sin(y.c.w.mul(97).add(y.yas.mul(y.c.w.mul(30).add(14)))).mul(0.5).add(0.5).pow(6);
+  const v = varying(vec4(y.e.xyz, y.c.z.mul(ham.div(boy).pow(1.3)).mul(float(1).sub(smoothstep(0.6, 1, y.t))).mul(smoothstep(0.5, 1.7, uzak)).div(uzun.div(boy.mul(2.4)).mul(0.1).add(1)))), vk = varying(kis);
+  const m = new IsikMalzeme({ transparent: true, depthWrite: false, fog: false });
+  // Uçlara doğru sönen ince çizgi: dikdörtgen konfeti görünmez
+  const q = vec2(uv().x.sub(0.5).abs().mul(oranU).sub(oranU.sub(1).mul(0.5)).max(0), uv().y.sub(0.5)), kuy = uv().x.sub(0.5).abs().mul(2);
+  m.positionNode = konum; m.colorNode = vec4(v.xyz, exp(dot(q, q).mul(-13)).sub(0.04).max(0).mul(float(1).sub(kuy.mul(kuy).mul(0.55))).mul(v.w));
+  havaKari(m, v.xyz.mul(vk.mul(0.5).add(0.95)), float(1), float(1), vk.mul(1.5).add(0.25));
+  h.mesh = new THREE.Mesh(h.geo, m); h.mesh.name = 'puskurmeTane'; h.mesh.frustumCulled = false; h.mesh.receiveShadow = true; h.mesh.renderOrder = 7;
   return h;
 }

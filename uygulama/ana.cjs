@@ -5,7 +5,7 @@ const KOK = path.join(__dirname, 'dist');
 app.commandLine.appendSwitch('force_high_performance_gpu');
 // file:// üzerinde ES modülleri ve WebGPU çalışmaz; bu yüzden güvenli sayılan kendi şemamız var
 protocol.registerSchemesAsPrivileged([{ scheme: 'oyun', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }]);
-if (!app.requestSingleInstanceLock()) app.quit();
+if (!app.requestSingleInstanceLock()) app.exit(0);
 let pencere = null;
 function ac() {
   pencere = new BrowserWindow({ width: 1440, height: 810, minWidth: 800, minHeight: 450, backgroundColor: '#0d162c', show: false, title: 'Son Teleferik', autoHideMenuBar: true, webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false } });
@@ -19,7 +19,8 @@ function ac() {
 app.on('second-instance', () => { if (pencere) { if (pencere.isMinimized()) pencere.restore(); pencere.focus(); } });
 app.whenReady().then(() => {
   protocol.handle('oyun', (istek) => {
-    const yol = path.normalize(path.join(KOK, decodeURIComponent(new URL(istek.url).pathname)));
+    let ad; try { ad = decodeURIComponent(new URL(istek.url).pathname); } catch { return new Response('geçersiz', { status: 400 }); }
+    const yol = path.normalize(path.join(KOK, ad));
     if (yol !== KOK && !yol.startsWith(KOK + path.sep)) return new Response('yok', { status: 403 });
     return net.fetch(pathToFileURL(yol).toString());
   });

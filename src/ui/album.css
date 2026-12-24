@@ -1,0 +1,45 @@
+.st .st-album { display: flex; align-items: center; justify-content: center; padding: calc(var(--u) * .7); background: rgb(13 22 44 / .72); pointer-events: auto; text-shadow: none; }
+.st .st-album-defter {
+  --kagit: #eadab2; --murekkep: #2e2318;
+  display: grid; grid-template: 'ust ust' auto 'izgara mektup' minmax(0, 1fr) / minmax(0, 1.05fr) minmax(0, 1fr); gap: calc(var(--u) * .8) calc(var(--u) * 2);
+  width: min(100%, calc(var(--u) * 56)); height: min(100%, calc(var(--u) * 32)); padding: calc(var(--u) * 1.1) calc(var(--u) * 1.4); color: var(--murekkep);
+  background: linear-gradient(90deg, #0000 calc(50% - 1.4em), rgb(80 48 18 / .28) 50%, #0000 calc(50% + 1.4em)), radial-gradient(130% 110% at 50% 45%, var(--kagit) 55%, #c4a873);
+  border-radius: calc(var(--u) * .3); box-shadow: 0 0 0 calc(var(--u) * .45) #5a3522, 0 calc(var(--u) * 1) calc(var(--u) * 2.5) rgb(0 0 0 / .5);
+}
+.st .st-album-ust { grid-area: ust; display: flex; align-items: baseline; gap: calc(var(--u) * 1.2); border-bottom: 2px solid rgb(90 53 34 / .35); }
+.st .st-album-ust h2 { font-size: calc(var(--u) * 1.6); font-weight: 700; line-height: 1.5; }
+.st .st-album-sayac { font-size: var(--u); }
+.st .st-album-geri { margin-left: auto; align-self: center; min-width: 44px; min-height: max(calc(var(--u) * 2.2), 34px); font-size: calc(var(--u) * 1.2); font-weight: 700; }
+.st .st-album-geri:hover { text-decoration: underline; }
+.st .st-album-izgara { grid-area: izgara; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: calc(var(--u) * .7); min-height: 0; }
+.st .st-album-yer { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 3px; border-radius: 2px; }
+.st .st-album-resim { position: relative; flex: 1; display: grid; place-items: center; min-height: 0; container-type: size; border: 1px dashed rgb(90 53 34 / .5); }
+/* Dört fotoğraf köşesi */
+.st .st-album-resim::after { content: ''; position: absolute; inset: -2px; pointer-events: none; --k: #4a2e1d; --b: max(9px, calc(var(--u) * .8));
+  background: linear-gradient(135deg, var(--k) 50%, #0000 50%) 0 0, linear-gradient(225deg, var(--k) 50%, #0000 50%) 100% 0, linear-gradient(45deg, var(--k) 50%, #0000 50%) 0 100%, linear-gradient(315deg, var(--k) 50%, #0000 50%) 100% 100%;
+  background-size: var(--b) var(--b); background-repeat: no-repeat; }
+.st .st-album-yer.dolu .st-album-resim { border-style: solid; background: #46362a; }
+.st .st-album-zarf { position: relative; width: min(74cqw, 100cqh); aspect-ratio: 3 / 2; background: linear-gradient(160deg, #ecd6a4, #c9a86c); box-shadow: 0 2px 5px rgb(0 0 0 / .45); rotate: -4deg; }
+.st .st-album-yer:nth-child(even) .st-album-zarf { rotate: 3deg; }
+.st .st-album-zarf::before { content: ''; position: absolute; inset: 0; background: #b89558; clip-path: polygon(0 0, 100% 0, 50% 62%); }
+.st .st-album-zarf::after { content: ''; position: absolute; left: 50%; top: 58%; width: 24%; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #d8453a, #8c1418 70%); }
+.st .st-album-soru { font-size: min(52cqh, 48cqw); font-weight: 700; color: rgb(90 53 34 / .45); }
+.st .st-album-etiket { font-size: calc(var(--u) * .95); line-height: 1.3; text-align: center; }
+.st .st-album-yer[aria-selected=true] { background: rgb(255 248 224 / .85); box-shadow: 0 0 0 2px #8c2a1e; }
+.st .st-album-yer:focus-visible, .st .st-album-geri:focus-visible, .st .st-album-mektup:focus-visible { outline-color: #8c2a1e; box-shadow: none; }
+.st .st-album-mektup {
+  grid-area: mektup; min-height: 0; overflow-y: auto; padding: calc(var(--u) * 1.1) calc(var(--u) * 1.4); rotate: .5deg;
+  background: repeating-linear-gradient(#0000 0 calc(var(--u) * 2.1 - 1px), rgb(60 90 130 / .22) 0 calc(var(--u) * 2.1)) 0 calc(var(--u) * 1.1) local, #f6ecd0;
+  box-shadow: 0 2px 8px rgb(60 35 10 / .4);
+  font: italic 400 calc(var(--u) * 1.3) / calc(var(--u) * 2.1) 'Noteworthy', 'Segoe Print', 'Comic Neue', cursive;
+}
+.st .st-album-yil { text-align: right; font-size: .9em; }
+.st .st-album-baslik { font-size: 1.25em; font-weight: 700; color: #7a2418; }
+.st .st-album-metin { white-space: pre-line; }
+.st .st-album-mektup.bos { background: rgb(255 248 224 / .4); box-shadow: none; border: 2px dashed rgb(90 53 34 / .45); color: #5a4632; }
+@media (max-aspect-ratio: 1) {
+  .st .st-album-defter { grid-template: 'ust' auto 'izgara' minmax(0, 1.25fr) 'mektup' minmax(0, 1fr) / minmax(0, 1fr); height: 100%; padding: calc(var(--u) * .9); background: radial-gradient(130% 110% at 50% 45%, var(--kagit) 55%, #c4a873); }
+  .st .st-album-izgara { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .st .st-album-ust { flex-wrap: wrap; column-gap: calc(var(--u) * .8); }
+  .st .st-album-ust h2 { font-size: calc(var(--u) * 1.35); }
+}

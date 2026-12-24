@@ -50,6 +50,17 @@ export const bakis = () => normalize(positionWorld.sub(cameraPosition));
 export const ileri = (keskin = 26) => { const m = max(dot(bakis(), A.gunesYon), 0); return pow(m, 4).mul(0.34).add(pow(m, keskin).mul(0.45)); };
 /** Sokak lambasının sıcak katkısı (yalnız gece) */
 export const lambaIsigi = (p: any) => { const d = p.sub(U.lamba.xyz); return vec3(1, 0.56, 0.22).mul(U.lamba.w.mul(A.gece).div(dot(d, d).mul(0.35).add(1))); };
+/** Gök yansımasının (scene.environment, şiddeti 0,5) üst yarı küre ortalaması. Temel malzeme bunu almaz; eklenmeyince gölgedeki kar tozu zemindeki kardan koyu kalır. */
+const gokPayi = () => A.gokUst.mul(0.9).add(A.ufuk.mul(0.11)).add(A.gunesUfuk.mul(0.012)).mul(0.5);
+/**
+ * Havadaki kar: güneşe karşı ışıldar, gölgede açık mavidir, altındaki kardan koyu olmaz.
+ * ince: 1 saydam .. 0 yoğun, ust: 0 dip .. 1 tepe ya da parlak lif, isil: güneşe karşı parlama çarpanı. Geometride normal yoksa three yukarı bakan yüz sayar; gök ışığı tam gelir.
+ */
+export function havaKari(m: IsikMalzeme, renk: any, ince: any, ust: any = float(1), isil: any = float(1)) {
+  const golge = ince.mul(0.24).add(ust.mul(0.8)).add(1.08);
+  m.yanit = () => renk.mul(ileri(22).mul(ince.mul(0.75).add(0.25)).mul(isil).mul(2.4).add(ust.mul(0.1).add(0.075)));
+  m.ortam = renk.mul(golge); m.ek = renk.mul(golge).mul(gokPayi()).add(renk.mul(lambaIsigi(positionWorld)).mul(0.8));
+}
 
 let _puf: THREE.DataTexture | null = null;
 /** 2×2 kabarcık atlası. RG: normal.xy, B: kalınlık, A: ince yırtılma gürültüsü. Kürelerin yumuşak birleşiminden pişer. */

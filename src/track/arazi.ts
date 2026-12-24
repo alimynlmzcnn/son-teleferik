@@ -1,4 +1,5 @@
 import { ara, fbm, gurultu, kar01, kis } from '../core/rng';
+import { rampaYuksekligi } from './rampa';
 import { izdusum, N, ORNEK, OZEL, yolda, zdenS, type Izdusum, type YolNokta } from './parkur';
 
 const iz: Izdusum = { s: 0, u: 0, uzaklik: 0 };
@@ -25,15 +26,17 @@ function yolProfili(s: number, u: number, yari: number): number {
   const a = Math.abs(u), e = a - yari;
   let h = 0;
   // Kenar yığını
-  const yigin = s < 3000 ? 0.42 : s < 3385 || s > 3535 ? 0.22 : 0;
+  // Geçişler birkaç metreye yayılır: s'de ani değişim kenarda basamak olur.
+  const yigin = 0.42 - 0.2 * kar01(2985, 3015, s) - 0.22 * kar01(3373, 3385, s) * (1 - kar01(3535, 3547, s));
   if (e > -1.1) h += yigin * kar01(-1.1, 0.5, e) * (1 - 0.55 * kar01(0.7, 2.6, e));
   // Virajlarda hafif yatıklık
   const k = yolda(s, yn).egrilik;
   h += -kis(k * 3.2, -0.09, 0.09) * kis(u, -yari, yari) * (1 - kar01(1, 9, e));
   // Pist dalgası
   if (e > 9) return h;
-  if (s < 2100) h += 0.05 * gurultu(s / 5.5, u / 3, 31);
-  else if (s < 3000) h += 0.06 * gurultu(s / 3.1, u / 1.6, 32);
+  const koy = kar01(2095, 2105, s);
+  if (koy < 1) h += 0.05 * gurultu(s / 5.5, u / 3, 31) * (1 - koy);
+  if (koy > 0 && s < 3000) h += 0.06 * gurultu(s / 3.1, u / 1.6, 32) * koy * (1 - kar01(2988, 3000, s));
   // Oluk
   if (s > OZEL.oluk[0] && s < OZEL.oluk[1]) h += 0;
   return h;
@@ -53,14 +56,14 @@ export function yukseklikHam(x: number, z: number): number {
   const son = iz.s > N + 45 ? -0.2 * Math.min(iz.s - N - 45, 500) : iz.s < -28 ? 0.32 * Math.min(-28 - iz.s, 260) : 0;
   // Yolun olmadığı uçlarda düz şerit kalmasın
   const uc = Math.max(kar01(-6, -45, iz.s), kar01(N + 20, N + 70, iz.s));
-  return son + govde(x, z) + (uc > 0 ? uc * (fbm(x / 26, z / 26, 4, 61) * 7 + Math.max(0, fbm(x / 60, z / 60, 3, 62)) * 16) : 0);
+  return son + govde(x, z) + rampaYuksekligi(iz.s, iz.u) + (uc > 0 ? uc * (fbm(x / 26, z / 26, 4, 61) * 7 + Math.max(0, fbm(x / 60, z / 60, 3, 62)) * 16) : 0);
 }
 function govde(x: number, z: number): number {
   const s0 = iz.s, u = iz.u, d = iz.uzaklik;
   const y0 = yolda(s0, yn).y, yari = yn.en / 2;
   const e = d - yari;
   const taraf = u < 0 ? -1 : 1;
-  if (e < 3.2) {
+  if (e <= 3.2) {
     const h = y0 + yolProfili(s0, u, yari) + basamak(s0);
     return e <= 0 ? h : h + yamac(s0, taraf, e, x, z) * kar01(0, 3.2, e);
   }
@@ -81,7 +84,9 @@ function govde(x: number, z: number): number {
   const ys = w > 0 ? t / w : y0, yu = w > 0 ? tu / w : taraf, ss = w > 0 ? ts / w : s0;
   const yk = yolProfili(s0, u, yari);
   const g = kis((yu + 1) / 2, 0, 1);
-  return ara(y0, ys, kar01(3.2, 14, e)) + yk + ara(yamac(ss, -1, e, x, z), yamac(ss, 1, e, x, z), kar01(3.2, 12, e) * g + (1 - kar01(3.2, 12, e)) * (taraf > 0 ? 1 : 0));
+  // e=3,2'de yakın dalla aynı değerden başlasın: kesit s0'dan ağırlıklı ortalamaya yavaşça geçer.
+  const gec = kar01(3.2, 12, e), sy = ara(s0, ss, gec);
+  return ara(y0, ys, kar01(3.2, 14, e)) + yk + basamak(s0) * (1 - gec) + ara(yamac(sy, -1, e, x, z), yamac(sy, 1, e, x, z), kar01(3.2, 12, e) * g + (1 - kar01(3.2, 12, e)) * (taraf > 0 ? 1 : 0));
 }
 
 /** 0,5 m ızgara, 32 m parçalar; hem fizik hem çizim aynı değerleri okur. */

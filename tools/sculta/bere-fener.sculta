@@ -1,0 +1,17 @@
+# X sag, Y on, Z yukari; baslangic bas kemigi. Kafa: merkez (0,-0.011,0.108), goz bandi z 0.055-0.09
+N=48
+def et(a,hz,rz,cz)=asin(max(-0.95,min(0.95,(hz-cz)/rz)))
+def el(a,u,hz,rz,cz)=et(a,hz,rz,cz)+(1.53-et(a,hz,rz,cz))*u
+def p(a,e,rx,ry,rz,cz)=(rx*cos(e)*sin(a), -0.011+ry*cos(e)*cos(a), cz+rz*sin(e))
+def hz(a)=0.092+0.022*cos(a)
+def sr(j)=1+0.0*j
+metal_kubbe=sheet([[p((j*2*pi/N),el((j*2*pi/N),i/11,hz((j*2*pi/N)),0.118,0.108),0.108,0.126,0.118,0.108) for j in range(N)] for i in range(12)],t=0.005,closed=true) | mat("sari",color=(0.72,0.42,0.02)) | smooth(60)
+metal_etek=sheet([[p((j*2*pi/N),el((j*2*pi/N),u,hz((j*2*pi/N)),0.118,0.108),0.108*s,0.126*s,0.118*s,0.108) for j in range(N)] for (u,s) in [(0.06,1.01),(0.015,1.06),(0.0,1.17),(-0.012,1.19)]],t=0.004,closed=true) | mat("sari",color=(0.72,0.42,0.02)) | smooth(50)
+def md(x)=[(x, -0.011+sqrt(1-(x/0.108)*(x/0.108))*0.128*cos(0.5+k*0.215), 0.108+sqrt(1-(x/0.108)*(x/0.108))*0.120*sin(0.5+k*0.215)) for k in range(12)]
+metal_sirt=union([tube(md(0.0),r=0.007),tube(md(0.040),r=0.004),tube(md(-0.040),r=0.004)]) | mat("sari",color=(0.72,0.42,0.02)) | smooth(50)
+def silindir(r,h,y)=cyl(r,h,segs=20,axis="y") | move(0,y,0.165)
+metal_fener=union([silindir(0.031,0.030,0.122),silindir(0.036,0.008,0.138),silindir(0.020,0.014,0.104)]) | mat("pirinc",color=(0.42,0.27,0.07)) | smooth(40)
+isik_cam=sphere(0.028,segs=20,rings=10) | scale(1,0.35,1) | move(0,0.141,0.165) | mat("isik",color=(1.0,0.86,0.55)) | smooth(60)
+metal_kanca=union([box(0.012,0.018,0.012,at=(0.026,0.112,0.137)),box(0.012,0.018,0.012,at=(-0.026,0.112,0.137))]) | mat("demir",color=(0.08,0.08,0.085))
+deri_kablo=tube([(0.014,0.106,0.188),(0.028,0.060,0.224),(0.030,-0.010,0.236),(0.022,-0.085,0.212),(0.008,-0.132,0.150),(0.004,-0.138,0.110)],r=0.0042) | mat("kablo",color=(0.02,0.02,0.022))
+metal_klips=box(0.026,0.012,0.022,at=(0.004,-0.142,0.104)) | mat("demir",color=(0.08,0.08,0.085))

@@ -5,3 +5,7 @@ goruntu/
 *.log
 .video
 teslim/Son-Teleferik-*.zip
+graphify-out/
+yedek/
+.claude/worktrees/
+.claude/scheduled_tasks.lock

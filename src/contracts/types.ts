@@ -38,15 +38,23 @@ export interface KizakDurum {
   s: number; u: number;
   yuzey: Yuzey;
   titresim: number; // 0..1 yüzey pürüzü
+  sarj: number; // 0..3 kayarken dolan turbo şarjı; tam kısmı, bırakınca alınacak seviye
+  turbo: number; // kalan turbo süresi (sn), 0 yok
+  turboGuc: number; // 0..3 etkin turbonun seviyesi
+  donus: number; // havadaki numaranın biriken açısı (rad, sağa pozitif); yerde 0. Çizilen durumda burun'a eklenmiştir.
   kaza: KazaTuru | null;
   bitti: boolean;
 }
 
 export type OlayTuru =
   | 'yakinGecis' | 'surtunme' | 'havalanma' | 'inis' | 'kaymaBasla' | 'kaymaBit'
-  | 'kaza' | 'bitis' | 'kontrolNoktasi' | 'yuzeyDegisti';
-/** x,y,z: kızağın konumu; yakinGecis için geçilen engelin en yakın noktası */
-export interface Olay { tur: OlayTuru; t: number; deger: number; x: number; y: number; z: number; ad?: NesneTuru }
+  | 'kaza' | 'bitis' | 'kontrolNoktasi' | 'yuzeyDegisti'
+  | 'sarj' | 'turbo' | 'turboBit' | 'numara' | 'jeton' | 'kardanadam' | 'ani';
+/**
+ * x,y,z: kızağın konumu; yakinGecis için geçilen engelin en yakın noktası, jeton için jetonun yeri.
+ * deger: sarj ve turbo 1..3 seviye, numara tam tur sayısı (sağa pozitif), jeton değeri. no: jetonun sırası.
+ */
+export interface Olay { tur: OlayTuru; t: number; deger: number; x: number; y: number; z: number; ad?: NesneTuru; no?: number }
 
 export type NesneTuru =
   | 'goknar' | 'cam' | 'cali' | 'kaya' | 'direk' | 'ev' | 'cit' | 'tasduvar' | 'odun' | 'traktor'

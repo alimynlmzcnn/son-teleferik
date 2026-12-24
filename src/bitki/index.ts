@@ -18,7 +18,7 @@ interface Cizim { ag: THREE.Mesh; geo: THREE.InstancedBufferGeometry; tampon: TH
 
 /** 1,8 ölçekten küçük kayalar bu uzaklıktan (m) sonra çizilmez; orada birkaç pikseldirler */
 const KUCUK_KAYA = 220;
-const OLCEK: Record<Kalite, number> = { dusuk: 0.6, orta: 0.8, yuksek: 1, sinematik: 1 };
+const OLCEK: Record<Kalite, number> = { dusuk: 0.48, orta: 0.56, yuksek: 0.68, sinematik: 1 };
 export interface BitkiOlcum { hucre: number; altHucre: number; doldurma: number; sonMs: number; enUzunMs: number; ornek: number[]; dokuMB: number; kurmaMs: number; ucgen: number[]; /** son kümede gönderilen toplam üçgen (gölge dahil) */ gonderilen: number }
 export interface BitkiSistemi extends Sistem { olcum: BitkiOlcum }
 

@@ -56,6 +56,7 @@ export class Sahne {
     const P = this.son.p, v = _v.copy(A.gunesYon.value).multiplyScalar(1000).add(k.position).project(k), on = _w.copy(A.gunesYon.value).dot(k.getWorldDirection(_u));
     P.gunesEkran.value.set(v.x * 0.5 + 0.5, 0.5 - v.y * 0.5); P.huzme.value = kis((on - 0.15) / 0.5, 0, 1) * A.gunesDisk.value * (s > 1000 && s < 2150 ? 1.5 : 0.7); P.zaman.value = zaman % 10;
   }
+  gokSec(id: string) { this.atm.gokSec(id); this.ortamS = -1e9; }
   ciz() { this.son.ciz(); }
 }
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _u = new THREE.Vector3();

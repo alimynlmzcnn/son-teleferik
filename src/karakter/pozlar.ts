@@ -7,6 +7,14 @@ const h = new THREE.Vector3(), k = new THREE.Vector3(), o = new THREE.Vector3(),
 /** Düşük frekanslı, tekrarsız canlılık gürültüsü */
 export const can = (t: number, f: number, t2 = 0) => Math.sin(t * f + t2) * 0.6 + Math.sin(t * f * 1.73 + t2 * 2.1 + 1.3) * 0.4;
 
+/** Sönümlü yay: v'ye dürtü verilir, x sıfırdan yumuşakça kalkıp geri döner */
+export class Yayli {
+  x = 0; v = 0;
+  constructor(private sert: number, private son: number) {}
+  sifirla() { this.x = this.v = 0; }
+  adim(dt: number) { const n = Math.max(1, Math.ceil(dt / 0.01)), q = dt / n; for (let i = 0; i < n; i++) { this.v += (-this.sert * this.x - this.son * this.v) * q; this.x += this.v * q; } this.x = kis(this.x, -0.4, 1.3); }
+}
+
 export type AyaktaTur = 'ayakta' | 'yuru' | 'kos' | 'telefon' | 'elSalla' | 'sevin' | 'yorgun' | 'kizakTut';
 export interface AyaktaAyar { tur: AyaktaTur; t: number; x?: number; z?: number; yas?: number; zemin?: (x: number, z: number) => number; ipte?: boolean }
 

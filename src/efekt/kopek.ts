@@ -88,7 +88,7 @@ export class Kopek {
     this.kem[0].updateMatrixWorld(true); const isk = new THREE.Skeleton(this.kem);
     const m1 = new THREE.SkinnedMesh(kur1([0]), govde), m2 = new THREE.SkinnedMesh(kur1(Array.from({ length: KAT }, (_, i) => (i + 1) / KAT)), kurk);
     m1.add(this.kem[0]); m1.bind(isk, new THREE.Matrix4()); m2.bind(isk, new THREE.Matrix4());
-    m1.castShadow = true; for (const m of [m1, m2]) { m.receiveShadow = true; m.frustumCulled = false; this.grup.add(m); }
+    m1.castShadow = true; for (const m of [m1, m2]) { m.receiveShadow = true; m.frustumCulled = false; this.grup.add(m); } this.kurk = m2;
     // Çıkış: çit ya da duvarla kapalı olmayan ilk nokta
     const p0 = yolda(KOPEK.s0); this.taraf = yolda(2642).egrilik < 0 ? 1 : -1; void p0;
     for (let s = KOPEK.s1; s < 2760; s += 1) {
@@ -98,13 +98,14 @@ export class Kopek {
     this.sifirla();
   }
   sifirla() { this.s = KOPEK.s0; this.u = this.taraf * (yolda(this.s).en / 2 + 0.12); this.hiz = 0; this.kip = 0; this.yurus = 0; this.faz = 0.3; this.bas = 0; const p = yolda(this.s); this.yon = p.yon + this.taraf * -1.9; this.yerlestir(0); }
+  /** Kat kat tüy (174 bin üçgen) yalnız yakında çizilir */ private kurk!: THREE.Object3D;
   private yerlestir(dt: number) {
     const p = yolda(this.s, this.yn), x = p.x + Math.cos(p.yon) * this.u, z = p.z + Math.sin(p.yon) * this.u, g = this.grup; void dt;
     g.position.set(x, yukseklik(x, z) - 0.012, z);
     const fx = Math.sin(this.yon), fz = -Math.cos(this.yon), e = Math.atan2(yukseklik(x + fx * 0.35, z + fz * 0.35) - yukseklik(x - fx * 0.35, z - fz * 0.35), 0.7); g.rotation.set(e, -this.yon, 0, 'YXZ');
   }
   guncelle(d: KizakDurum, dt: number) {
-    this.grup.visible = d.s > 2500 && d.s < 2860; if (!this.grup.visible) return; this.zaman += dt;
+    this.grup.visible = d.s > 2500 && d.s < 2860; if (!this.grup.visible) return; this.kurk.visible = Math.abs(this.s - d.s) < 45; this.zaman += dt;
     const ps = this.s, pu = this.u, en = yolda(this.s, this.yn).en / 2, yolYon = this.yn.yon;
     if (this.kip === 0 && d.s > KOPEK.basla) this.kip = 1;
     if (this.kip === 1) {
@@ -117,7 +118,7 @@ export class Kopek {
       const yanal = Math.min(kalan, Math.min(this.hiz, 6.5) * 0.75 * dt); this.u += Math.sign(hu - this.u) * yanal; this.s += Math.max(0, this.hiz * (kalan > 0.4 ? 0.8 : 1)) * dt; if (this.hiz < 0.05 && kalan < 0.45) { this.kip = 3; this.hiz = 0; }
     }
     // Kesin güvence: gövdeler asla kesişmez
-    if (this.kip < 3 && Math.abs(this.s - d.s) < 1.7 && Math.abs(this.u - d.u) < 1.05) this.s = ara(this.s, d.s + 1.75, Math.min(1, dt * 30));
+    if (this.kip < 3 && Math.abs(this.s - d.s) < 1.7 && Math.abs(this.u - d.u) < 1.05) this.s = ara(this.s, d.s + (this.s < d.s ? -1.75 : 1.75), Math.min(1, dt * 30)); // arkadaysa arkada kalır, öne sıçramaz
     let hy = this.yon;
     if (this.kip === 1 || this.kip === 2 && this.hiz > 0.4) hy = yolYon + Math.atan2(this.u - pu, Math.max(1e-4, this.s - ps));
     else if (this.kip === 3) hy = Math.atan2(d.x - this.grup.position.x, -(d.z - this.grup.position.z));

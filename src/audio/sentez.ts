@@ -57,7 +57,14 @@ function dongu(sn: number, kanal: number, uret: (o: Float32Array, k: number) => 
 }
 
 // --- Kızak yüzeyleri ---
-interface Kar { alt: number; ust: number; tane: number; sure: number; taban: number; citir: number; govde: number }
+interface Kar { alt: number; ust: number; tane: number; sure: number; taban: number; citir: number; govde: number; gicir?: number }
+/** Kuru kar gıcırtısı: basılan kar taneleri yapışıp kayar; kısa, perdeli darbe dizileri */
+function karGicirtisi(o: Float32Array, r: Rng, g: number) {
+  for (let t = 0.03; t < o.length / SR - 0.15; t += 0.1 + r() * 0.22) {
+    const su = 0.035 + r() * 0.07, f = 850 + r() * 850, h = 170 + r() * 170, kayma = 0.85 + r() * 0.35, guc = g * (0.45 + 0.55 * r());
+    for (let u = 0; u < su; u += (1 / h) * (0.9 + r() * 0.2)) { const q = u / su, p = f * (1 + (kayma - 1) * q); kipler(o, (t + u) * SR, [[p, 0.006, 1], [p * 1.93, 0.004, 0.4]], guc * Math.sin(Math.PI * q)); }
+  }
+}
 function kar(p: Kar, tohum: number): Ham {
   return kare(dongu(5.3, 2, (o, k) => {
     const r = rng(tohum + k * 7), r2 = rng(tohum + 99), Y = new Suzgec(p.alt), A = new Suzgec(p.ust, 0.6), C = new Suzgec(3100, 0.9), G = new Suzgec(210, 0.8), as = Math.exp(-1 / (p.sure * SR));
@@ -68,6 +75,7 @@ function kar(p: Kar, tohum: number): Ham {
       const w = gur(r); A.ver(w); Y.ver(A.alt); C.ver(w); G.ver(w);
       o[i] = (Y.ust * (p.taban + Math.min(e, 2.2)) + C.bant * e2 * p.citir + G.bant * p.govde) * (1 + yav * 9);
     }
+    if (p.gicir) { let m = 0; for (const v of o) m += v * v; karGicirtisi(o, rng(tohum + 55), p.gicir * Math.sqrt(m / o.length)); }
   }));
 }
 const TAHTA = [[172, 0.09, 0.8], [308, 0.075, 1], [523, 0.055, 0.7], [941, 0.035, 0.45], [1490, 0.02, 0.25]] as const;
@@ -87,11 +95,11 @@ function tas(): Ham {
 }
 function buz(): Ham {
   return kare(dongu(5.9, 2, (o, k) => {
-    const r = rng(610 + k), a = new Suzgec(4700, 1.6), b = new Suzgec(7300, 2), c = new Suzgec(1900, 1.4), d = new Suzgec(130, 0.8); let y1 = 0, y2 = 0;
+    const r = rng(610 + k), a = new Suzgec(4700, 1.6), b = new Suzgec(7300, 2), c = new Suzgec(1900, 1.4), d = new Suzgec(130, 0.8), e = new Suzgec(2650, 30); let y1 = 0, y2 = 0;
     for (let i = 0; i < o.length; i++) {
-      if (i % 64 === 0) { const t = i / SR; a.ayar(4700 + 500 * Math.sin(t * 2.1 + k) + 300 * Math.sin(t * 5.3), 1.6); }
-      const w = gur(r); y1 += (gur(r) - y1) * 0.0012; y2 += (gur(r) - y2) * 0.01; a.ver(w); b.ver(w); c.ver(w); d.ver(w);
-      o[i] = (a.bant * 0.8 + b.bant * 0.45) * (1 + y1 * 14 + y2 * 2.5) + c.bant * 0.16 + d.bant * 0.5;
+      if (i % 64 === 0) { const t = i / SR; a.ayar(4700 + 500 * Math.sin(t * 2.1 + k) + 300 * Math.sin(t * 5.3), 1.6); e.ayar(2650 + 190 * Math.sin(t * 1.4) + 70 * Math.sin(t * 6.1 + k), 30); }
+      const w = gur(r); y1 += (gur(r) - y1) * 0.0012; y2 += (gur(r) - y2) * 0.01; a.ver(w); b.ver(w); c.ver(w); d.ver(w); e.ver(w);
+      o[i] = (a.bant * 0.8 + b.bant * 0.45) * (1 + y1 * 14 + y2 * 2.5) + c.bant * 0.16 + d.bant * 0.5 + e.bant * 5 * (0.7 + 0.3 * Math.sin((i / SR) * 3.2 + k));
     }
   }));
 }
@@ -160,6 +168,40 @@ const insanlar = () => kare(dongu(11, 2, (o, k) => {
     }
   }
 }));
+
+// --- Kayma dolusu ve turbo ---
+/** Dolan kayma: ağızın altında toplanan hava ıslığı. Kademeyi çalma hızı taşır. */
+const sarjTon = () => kare(dongu(3.7, 2, (o, k) => {
+  const r = rng(1600 + k), a = new Suzgec(620, 22), b = new Suzgec(930, 26), c = new Suzgec(1860, 18);
+  for (let i = 0; i < o.length; i++) { const t = i / SR, w = gur(r); a.ver(w); b.ver(w); c.ver(w); o[i] = (a.bant + b.bant * 0.6 + c.bant * 0.2) * (1 + 0.22 * Math.sin(T2 * 11 * t + k)); }
+}));
+/** Turbo rüzgârı: kulağın yanında yırtılan, dalgalanan hava */
+const turboRuzgar = () => kare(dongu(4.1, 2, (o, k) => {
+  const p = pembe(rng(1620 + k)), r = rng(1630 + k), A = new Suzgec(1250, 0.8), Y = new Suzgec(240); let m = 0;
+  for (let i = 0; i < o.length; i++) { m += (gur(r) - m) * 0.0025; const x = p(); A.ver(x); Y.ver(x); o[i] = (A.bant * 1.3 + Y.ust * 0.3) * (1 + kis(m * 14, -0.5, 0.7)); }
+}));
+/** Turbo uğultusu: göğüste duyulan alçak gürleme */
+const turboUgultu = () => kare(dongu(4.9, 2, (o, k) => {
+  const p = pembe(rng(1640 + k)), a = new Suzgec(64, 7), b = new Suzgec(104, 6), c = new Suzgec(230, 1);
+  for (let i = 0; i < o.length; i++) { const t = i / SR, x = p(); a.ver(x); b.ver(x); c.ver(x); o[i] = (a.bant * 1.4 + b.bant + c.alt * 0.22) * (1 + 0.16 * Math.sin(T2 * 7 * t)); }
+}));
+/** Turbo ateşlenişi (yukari) ve sönüşü: perdesi kayan hava */
+function hamle(tohum: number, yukari: boolean): Ham {
+  const r = rng(tohum), su = yukari ? 0.7 : 1.1, o = dizi(su), S = new Suzgec(500, 1.1), B = new Suzgec(130, 1.2);
+  for (let i = 0; i < o.length; i++) { const t = i / SR, u = t / su; if (i % 16 === 0) S.ayar(yukari ? 350 + 2100 * Math.min(1, u * 2.4) : 1700 * Math.pow(0.16, u), 1.1); const w = gur(r); S.ver(w); B.ver(w); o[i] = (S.bant + B.bant * (yukari ? 1.6 * Math.exp(-t * 6) : 0.5)) * Math.min(1, t / (yukari ? 0.02 : 0.09)) * Math.pow(1 - u, yukari ? 1.8 : 1.4); }
+  return tepe(kenar([o], 0.004, 0.15));
+}
+/** İnişin gövdesi: kızak ve yolcunun kara oturuşu */
+function govde(): Ham { const r = rng(1660), o = dizi(0.5); let f = 0; for (let i = 0; i < o.length; i++) { const t = i / SR; f += (T2 * (52 + 60 * Math.exp(-t * 30))) / SR; o[i] = Math.sin(f) * Math.exp(-t * 10) * Math.min(1, t * 300); } gurZarf(o, r, 0, 0.22, 1.1, 420, 60, 0.006); gurZarf(o, r, 0.02 * SR, 0.3, 0.35, 2400, 500, 0.02); return tepe(kenar([o], 0.001, 0.15)); }
+/** Kardan adam: yumuşak pat, savrulan kar, ardından seken teneke kova */
+function kardanAdam(tohum: number): Ham {
+  const r = rng(tohum), o = dizi(1.5); let f = 0;
+  for (let i = 0; i < SR * 0.25; i++) { const t = i / SR; f += (T2 * (70 + 50 * Math.exp(-t * 30))) / SR; o[i] = Math.sin(f) * Math.exp(-t * 17) * Math.min(1, t * 250) * 0.8; }
+  gurZarf(o, r, 0, 0.3, 1.5, 900, 90, 0.008); gurZarf(o, r, 0.02 * SR, 0.6, 0.35, 4200, 900, 0.05);
+  const p = 0.92 + r() * 0.16;
+  for (let j = 0, t = 0.11; j < 4; j++) { const g = Math.pow(0.62, j); kipler(o, t * SR, kaydir([[523, 0.2, 0.8], [1187, 0.15, 0.6], [1868, 0.1, 0.4], [2647, 0.07, 0.22], [3910, 0.04, 0.1]], p * (1 + 0.012 * j)), g * 0.34); gurZarf(o, r, t * SR, 0.012, g * 0.3, 4800, 700, 0.0006); t += (0.21 - j * 0.045) * (0.85 + r() * 0.3); }
+  return tepe(kenar([o], 0.001, 0.2));
+}
 
 // --- Teleferik ---
 const kablo = () => kare(dongu(8, 2, (o, k) => {
@@ -278,16 +320,17 @@ export const telAdi = (t: 'b' | 't', m: number) => `${t}${Math.round(m * 100)}`;
 
 export const TARIF: Record<string, () => Ham> = {
   ruzgar, zirveUgultu, ormanDongu, trafik, insanlar, kablo, makara, tas, buz, camur, kesik, serpinti,
-  ezilmis: () => kar({ alt: 480, ust: 4200, tane: 260, sure: 0.005, taban: 0.42, citir: 0.35, govde: 0.55 }, 400),
-  sehirkari: () => kar({ alt: 700, ust: 5600, tane: 190, sure: 0.004, taban: 0.38, citir: 0.75, govde: 0.4 }, 420),
-  incekar: () => kar({ alt: 1100, ust: 7000, tane: 150, sure: 0.003, taban: 0.45, citir: 0.9, govde: 0.7 }, 440),
+  ezilmis: () => kar({ alt: 480, ust: 4200, tane: 260, sure: 0.005, taban: 0.42, citir: 0.35, govde: 0.55, gicir: 0.55 }, 400),
+  sehirkari: () => kar({ alt: 700, ust: 5600, tane: 190, sure: 0.004, taban: 0.38, citir: 0.75, govde: 0.4, gicir: 0.85 }, 420),
+  incekar: () => kar({ alt: 1100, ust: 7000, tane: 150, sure: 0.003, taban: 0.45, citir: 0.9, govde: 0.7, gicir: 0.7 }, 440),
   derin: () => kar({ alt: 220, ust: 1700, tane: 70, sure: 0.014, taban: 0.75, citir: 0.05, govde: 0.8 }, 460),
-  bas, korna, yanki,
+  bas, korna, yanki, sarjTon, turboRuzgar, turboUgultu, govde,
+  turboAtes: () => hamle(1650, true), turboIn: () => hamle(1651, false),
 };
 const cogalt = (ad: string, n: number, f: (i: number) => Ham) => { for (let i = 0; i < n; i++) TARIF[ad + i] = () => f(i); };
 cogalt('agac', 6, (i) => vuus(2000 + i, 'agac')); cogalt('ince', 3, (i) => vuus(2020 + i, 'ince')); cogalt('buyuk', 3, (i) => vuus(2040 + i, 'buyuk'));
 cogalt('gicir', 8, (i) => gicirti(2100 + i)); cogalt('inis', 3, (i) => inis(2200 + i)); cogalt('cAhsap', 2, (i) => carpma(2300 + i, 'ahsap')); cogalt('cTas', 2, (i) => carpma(2310 + i, 'tas')); cogalt('cKar', 2, (i) => carpma(2320 + i, 'kar'));
 cogalt('sAhsap', 3, (i) => surtme(2400 + i, false)); cogalt('sTas', 3, (i) => surtme(2410 + i, true)); cogalt('savur', 3, (i) => savurma(2500 + i));
 cogalt('dal', 4, (i) => dal(2600 + i)); cogalt('karDus', 2, (i) => karDus(2620 + i)); cogalt('kopek', 4, (i) => kopek(2700 + i)); cogalt('tavuk', 3, (i) => tavuk(2720 + i)); cogalt('can', 4, (i) => can(2740 + i));
-cogalt('nefesAl', 3, (i) => nefes(2800 + i, true)); cogalt('nefesVer', 3, (i) => nefes(2820 + i, false)); cogalt('dum', 2, (i) => dum(2900 + i)); cogalt('tek', 3, (i) => tek(2910 + i)); cogalt('zil', 3, (i) => zil(2920 + i));
+cogalt('nefesAl', 3, (i) => nefes(2800 + i, true)); cogalt('nefesVer', 3, (i) => nefes(2820 + i, false)); cogalt('dum', 2, (i) => dum(2900 + i)); cogalt('tek', 3, (i) => tek(2910 + i)); cogalt('zil', 3, (i) => zil(2920 + i)); cogalt('adam', 2, (i) => kardanAdam(2940 + i));
 BAGLAMA.forEach((m, i) => { TARIF[telAdi('b', m)] = () => tel(m, false, 3000 + i); }); TANBUR.forEach((m, i) => { TARIF[telAdi('t', m)] = () => tel(m, true, 3100 + i); });

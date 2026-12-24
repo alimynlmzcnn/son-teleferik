@@ -10,6 +10,19 @@ Tarayıcıda çalışan 3B kızak oyunu: dört bölüm, tek parça iniş ve kabi
 | ![Zirve](gorseller/1-zirve.jpg) | ![Orman](gorseller/2-orman.jpg) |
 | ![Köy Yolu](gorseller/3-koy.jpg) | ![Şehir](gorseller/4-sehir.jpg) |
 
+## Oyunda neler var
+
+- **Dört bölüm ve Tam İniş.** Zirve, orman, köy, şehir. Her birinde teleferik kabiniyle yarışırsın.
+- **Virajda kay, turbo kazan.** Rampalarda tur at, tehlikeye yakın geç, zinciri koparma.
+- **Atölye.** Topladığın jetonlarla kızak boyası, mont, bere, iz ve gökyüzü alırsın.
+- **Her gün yeni bir iniş.** Günün kuralı ve ödülü değişir.
+- **Hayalet ve meydan okuma.** En iyi inişinle yarışır, bağlantıyla arkadaşına meydan okursun.
+- **Madalyalar, görevler, 36 rozet, Kasaba ligi ve 12 sınav.**
+- **Dedenin 12 kayıp mektubu.** Parkura saklıdır; bulduklarını albümde okursun.
+- **Fotoğraf modu, "İnişini izle" tekrarı ve paylaşma kartı.**
+- **Koşudan koşuya değişen sürprizler.** Geyik, sıcak hava balonu, uçuşan kargalar ve daha fazlası.
+- Klavye, dokunmatik ve oyun koluyla oynanır. Tarayıcıdan uygulama olarak kurulabilir; bir kez açıldıktan sonra internetsiz de çalışır.
+
 ## Bilgisayarında çalıştırma
 
 ```bash
@@ -61,7 +74,7 @@ Mac (Apple M ve Intel) ile Windows sürümlerini `teslim/` içine zip olarak yaz
 npm test
 ```
 
-`tools/surus.mjs` oyunu menüden sona kadar sürer, `tools/hiz.mjs` kare süresini ölçer, `tools/cek.mjs` görüntü alır.
+`tools/suru/oyna.mjs` oyunu klavye, dokunmatik ve kolla gerçek tuşlarla dener, `tools/surus.mjs` menüden sona kadar sürer, `tools/hiz.mjs` kare süresini ölçer, `tools/cek.mjs` görüntü alır.
 
 ## Klasörler
 

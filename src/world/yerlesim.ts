@@ -4,6 +4,7 @@ import { ara, fbm, kar01, kis, rng } from '../core/rng';
 import { izdusum, ORNEK, OZEL, TOPLAM, yandan, yolda } from '../track/parkur';
 import { yukseklikTek as yukseklik } from '../track/arazi';
 import { kabloYakin } from '../sim/kabin';
+import { RAMPALAR } from '../track/rampa';
 
 export const TOHUM = 1974;
 export interface DunyaVerisi { nesneler: Yerlesim[]; engeller: Engel[]; lambalar: { x: number; y: number; z: number; s: number }[] }
@@ -157,6 +158,12 @@ export function dunyaKur(): DunyaVerisi {
   }
   for (const s of [3115, 3200, 3282, 3540, 3614]) isaret(s);
   { const p = yolda(TOPLAM + 34), y = koy('istasyon', 1, TOPLAM + 34, p.en / 2 + 11, { donus: p.yon, kar: 0.8 }); y.y = yukseklik(p.x, p.z); kutu(y, 14, 16, 8); }
+
+  // Rampa çıtaları: uzaktan okunsun diye iki yanda üçer bayraklı çıta. Engel değil, sıyırıp geçen düşmez.
+  for (const rp of RAMPALAR) for (const t of [-1, 1]) for (const m of [rp.boy, rp.boy / 2, 0]) koy('direk', 0, rp.s - m, rp.u + t * (rp.en / 2 + 0.9), { kar: 0.3, olcek: m ? 1.2 : 1.8 });
+
+  // Zirvede yolun belirsiz kaldığı iki açıklık: kenarın içine sık çıta. Engel değil.
+  for (const [a, b] of [[250, 375], [650, 700]]) for (let s = a; s <= b; s += 12.5) for (const t of [-1, 1]) koy('direk', 0, s, t * (yolda(s).en / 2 - 0.6), { kar: 0.3, olcek: 1.6 });
 
   function isaret(s: number) {
     const p = yolda(s + 22), t = p.egrilik > 0 ? -1 : 1; // dış kenar; cesit 0: sağa, 1: sola

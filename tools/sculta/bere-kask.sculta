@@ -1,0 +1,19 @@
+# X sag, Y on, Z yukari; baslangic bas kemigi. Kafa: merkez (0,-0.011,0.108), goz bandi z 0.055-0.09
+N=48
+def et(a,hz,rz,cz)=asin(max(-0.95,min(0.95,(hz-cz)/rz)))
+def el(a,u,hz,rz,cz)=et(a,hz,rz,cz)+(1.53-et(a,hz,rz,cz))*u
+def p(a,e,rx,ry,rz,cz)=(rx*cos(e)*sin(a), -0.011+ry*cos(e)*cos(a), cz+rz*sin(e))
+def hz(a)=0.048+0.054*cos(a)-0.052*max(0,sin(a)*sin(a)*sin(a)*sin(a)-0.3)
+deri_govde=sheet([[p((j*2*pi/N),el((j*2*pi/N),i/11,hz((j*2*pi/N)),0.113,0.108),0.103,0.121,0.113,0.108) for j in range(N)] for i in range(12)],t=0.005,closed=true) | mat("deri",color=(0.17,0.055,0.018)) | smooth(60)
+deri_kenar=sheet([[p((j*2*pi/N),el((j*2*pi/N),u,hz((j*2*pi/N)),0.113,0.108),0.103*s,0.121*s,0.113*s,0.108) for j in range(N)] for (u,s) in [(0.0,1.0),(0.01,1.045),(0.06,1.045),(0.07,1.0)]],t=0.003,closed=true) | mat("koyuderi",color=(0.075,0.026,0.01)) | smooth(50)
+def yay(x,n=9)=[(x*cos(-0.2+k*3.35/n), -0.011+sqrt(max(0.05,1-(x/0.1045)*(x/0.1045)))*0.1225*cos(0.35+k*2.75/n), 0.108+sqrt(max(0.05,1-(x/0.1045)*(x/0.1045)))*0.1145*sin(0.35+k*2.75/n)) for k in range(n+1)]
+def md(x)=[(x, -0.011+sqrt(1-(x/0.104)*(x/0.104))*0.1228*cos(0.55+k*0.25), 0.108+sqrt(1-(x/0.104)*(x/0.104))*0.1148*sin(0.55+k*0.25)) for k in range(11)]
+deri_dikis=union([tube(md(0.0),r=0.0034),tube(md(0.05),r=0.0026),tube(md(-0.05),r=0.0026)]) | mat("koyuderi",color=(0.075,0.026,0.01))
+def ky(a,z,r)=(r*0.106*sin(a), -0.011+r*0.1245*cos(a), z)
+deri_kayis=sheet([[ky(j*2*pi/N, 0.152-0.022*(1-cos(j*2*pi/N))+d, 0.99-d*0.6) for j in range(N)] for d in [-0.009,0.009]],t=0.003,closed=true) | mat("koyuderi",color=(0.075,0.026,0.01))
+def hk(cx)=torus(0.027,0.0065,segs=24,rings=8) | rot(72,0,0) | rot(0,0,-cx*420) | move(cx,0.110-abs(cx)*0.1,0.158)
+metal_halka=union([hk(0.033),hk(-0.033),tube([(-0.009,0.111,0.160),(0,0.116,0.163),(0.009,0.111,0.160)],r=0.0035)]) | mat("pirinc",color=(0.55,0.34,0.09)) | smooth(50)
+def cm(cx)=sphere(0.024,segs=20,rings=10) | scale(1,0.32,1) | rot(-18,0,0) | rot(0,0,-cx*420) | move(cx,0.110-abs(cx)*0.1,0.158)
+cam_mercek=union([cm(0.033),cm(-0.033)]) | mat("mercek",color=(0.25,0.42,0.5)) | smooth(60)
+deri_cene=union([tube([(0.095,-0.005,0.022),(0.101,0.0,-0.02),(0.096,0.012,-0.062)],r=0.0045),tube([(-0.095,-0.005,0.022),(-0.099,-0.004,-0.015),(-0.094,0.0,-0.048)],r=0.0045)]) | mat("koyuderi",color=(0.075,0.026,0.01))
+metal_toka=box(0.012,0.008,0.016,at=(0.096,0.013,-0.068)) | mat("pirinc",color=(0.55,0.34,0.09))

@@ -1,6 +1,8 @@
+import { olayCal } from './oduller';
 import type { Kare } from '../contracts/sahne';
 import type { NesneTuru, Olay, Yuzey } from '../contracts/types';
 import { ara, kar01, kis, rng } from '../core/rng';
+import { TOPLAM } from '../track/parkur';
 import { dunyaKur, TRAKTOR } from '../world/yerlesim';
 import { Muzik, type Banka } from './muzik';
 import { VUUS_TEPE } from './sentez';
@@ -20,12 +22,13 @@ const YUZEY: Record<Yuzey, { kat: number; f0: number; f1: number; r0: number; r1
   derin: { kat: 1.7, f0: 700, f1: 2600, r0: 0.7, r1: 0.45 }, buz: { kat: 0.85, f0: 6000, f1: 9000, r0: 0.85, r1: 0.25 }, tas: { kat: 1.45, f0: 2600, f1: 7000, r0: 0.6, r1: 0.6 }, camur: { kat: 1.8, f0: 500, f1: 1100, r0: 0.7, r1: 0.5 },
 };
 const YUZEYLER = Object.keys(YUZEY) as Yuzey[];
+const KADEME = [1, 1.26, 1.5, 2, 2]; // dolan kayma ıslığının perde basamakları
 
 /** Bütün ses çizgesi. AudioContext da OfflineAudioContext da verilebilir. */
 export class Motor {
   readonly muzik: Muzik; private genel: GainNode; private efekt: GainNode; private muzikSes: GainNode; private dunya: GainNode; private yatak: GainNode; private tekil: GainNode; private arayuzG: GainNode; private yankiE: GainNode;
   private D = {} as Record<string, Dongu>; private gz: Gecis[] | null = null; private imlec = 0; private oncekiS = NaN; private oncekiSaat = 0; private r = rng(77);
-  private sonSes = new Map<Gecis, number>(); private gicirT = 0; private oncekiYatma = 0; private nefesT = 0.5; private nefesAl = true; private ortamT = 2; private cekilme = 0; private cekT = 0; private dengeT = -1; private y = 0; private sonGecis = -1;
+  private sonSes = new Map<Gecis, number>(); private gicirT = 0; private oncekiYatma = 0; private dolu = 0; private nefesT = 0.5; private nefesAl = true; private ortamT = 2; private cekilme = 0; private cekT = 0; private dengeT = -1; private y = 0; private sonGecis = -1;
   private kazada = false; private sahne: 0 | 1 | 2 = 0; private durak = false; private pG!: Par; private pMuz!: Par; private pLp!: Par; private pDunya!: Par; private lpKilit = 0;
   private a = { genel: 1, muzik: 1, efekt: 1 }; private sus = false; private gorev = 0;
   constructor(readonly ctx: BaseAudioContext, private b: Banka) {
@@ -46,6 +49,7 @@ export class Motor {
     dongu('ruzgarAlt', 'ruzgar', 'lowpass', 300); dongu('ruzgarUst', 'ruzgar', 'bandpass', 900, 0.75); dongu('zirve', 'zirveUgultu', 'lowpass', 2400); dongu('orman', 'ormanDongu', 'lowpass', 2600); dongu('sehir', 'trafik', 'lowpass', 1500); dongu('insan', 'insanlar', 'lowpass', 1500);
     for (const y of YUZEYLER) dongu(y, y, 'lowpass', 3000);
     dongu('kesik', 'kesik', 'lowpass', 900); dongu('serpinti', 'serpinti', 'highpass', 900); dongu('sarsinti', 'tas', 'lowpass', 800); dongu('kablo', 'kablo', 'lowpass', 900); dongu('makara', 'makara', 'lowpass', 5000);
+    dongu('sarj', 'sarjTon', 'lowpass', 5200); dongu('turboRuzgar', 'turboRuzgar', 'lowpass', 2500); dongu('turboUgultu', 'turboUgultu', 'lowpass', 340);
   }
   /** Tek atımlık ses. pan0 -> pan1 geçişi panSure içinde. */
   private at(ad: string, g: number, o: { t?: number; pan?: number; pan1?: number; panSure?: number; oran?: number; oran1?: number; lp?: number; yanki?: number; cikis?: AudioNode } = {}) {
@@ -53,6 +57,7 @@ export class Motor {
     s.buffer = b; s.playbackRate.value = o.oran ?? 1; if (o.oran1) s.playbackRate.linearRampToValueAtTime(o.oran1, t + b.duration); v.gain.value = g; p.pan.setValueAtTime(kis(o.pan ?? 0, -1, 1), t); if (o.pan1 !== undefined) p.pan.linearRampToValueAtTime(kis(o.pan1, -1, 1), t + (o.panSure ?? 0.3));
     let x: AudioNode = s; if (o.lp) { const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = o.lp; x = x.connect(f); } x.connect(v).connect(p).connect(o.cikis ?? this.tekil); if (o.yanki) { const y = c.createGain(); y.gain.value = o.yanki; p.connect(y).connect(this.yankiE); } s.start(t);
   }
+  private tikFark = 99;
   private sec(ad: string, n: number) { return ad + Math.floor(this.r() * n); }
 
   ayar(a: { genel: number; muzik: number; efekt: number }) { Object.assign(this.a, a); const t = this.ctx.currentTime; this.efekt.gain.setTargetAtTime(a.efekt, t, 0.05); this.yankiE.gain.setTargetAtTime(a.efekt * 0.5, t, 0.05); this.arayuzG.gain.setTargetAtTime(a.efekt * 0.5, t, 0.05); }
@@ -96,9 +101,12 @@ export class Motor {
       }
       case 'surtunme': { const s = o.ad === 'kaya' || o.ad === 'tasduvar' || o.ad === 'bariyer' || o.ad === 'araba' || o.ad === 'cesme', g = kis(0.35 + o.deger * 0.13, 0, 1); this.at(this.sec(s ? 'sTas' : 'sAhsap', 3), g, { pan, oran: 0.92 + this.r() * 0.16, yanki: 0.1 }); this.at(this.sec('gicir', 8), g * 0.4, { pan }); break; }
       case 'havalanma': this.at(this.sec('savur', 3), 0.3 * kis(o.deger / 18, 0.2, 1), { oran: 1.15 }); this.at(this.sec('gicir', 8), 0.22); break;
-      case 'inis': { const g = kis(0.2 + o.deger * 0.115, 0, 1.15); this.at(this.sec('inis', 3), g, { oran: 1.08 - 0.02 * o.deger, yanki: 0.12 }); if (d.yuzey === 'tas') this.at(this.sec('sTas', 3), g * 0.5); this.at(this.sec('gicir', 8), g * 0.4, { t: t + 0.07 }); break; }
+      case 'inis': { const g = kis(0.2 + o.deger * 0.115, 0, 1.15); this.at('govde', g * 0.85); this.at(this.sec('inis', 3), g, { oran: 1.08 - 0.02 * o.deger, yanki: 0.12 }); if (d.yuzey === 'tas') this.at(this.sec('sTas', 3), g * 0.5); this.at(this.sec('gicir', 8), g * 0.4, { t: t + 0.07 }); break; }
       case 'kaymaBasla': this.at(this.sec('savur', 3), 0.5 * kis(o.deger / 16, 0.25, 1), { pan: -d.kaymaYonu * 0.25, oran: 0.9 + this.r() * 0.15 }); break;
-      case 'kaymaBit': if (o.deger > 0.25) this.at(this.sec('savur', 3), 0.3 * kis(d.hiz / 16, 0, 1), { pan: d.kaymaYonu * 0.25, oran: 1.2 }); break;
+      case 'turbo': this.at('turboAtes', 0.3 + 0.12 * o.deger); break;
+      case 'turboBit': this.at('turboIn', 0.4, { pan }); break;
+      case 'kardanadam': this.at(this.sec('adam', 2), 0.85, { pan, oran: 0.94 + this.r() * 0.12, yanki: 0.15 }); break;
+      case 'kaymaBit': if (this.dolu >= 1) this.at('turboIn', 0.12 * Math.floor(this.dolu), { pan: d.kaymaYonu * 0.2, oran: 1.9 }); if (o.deger > 0.25) this.at(this.sec('savur', 3), 0.3 * kis(d.hiz / 16, 0, 1), { pan: d.kaymaYonu * 0.25, oran: 1.2 }); break;
       case 'kaza': { const s = o.ad && ['kaya', 'tasduvar', 'bariyer', 'araba', 'cesme', 'ev', 'direk', 'lamba'].includes(o.ad) ? 'cTas' : o.ad ? 'cAhsap' : 'cKar'; this.at(this.sec(s, 2), kis(0.7 + o.deger * 0.03, 0, 1.15), { yanki: 0.3 }); if (o.ad === 'goknar' || o.ad === 'cam') this.at('karDus0', 0.7, { t: t + 0.35 }); this.at(this.sec('nefesVer', 3), 0.5, { t: t + 0.12, oran: 1.35 }); break; }
     }
   }
@@ -106,7 +114,8 @@ export class Motor {
     const t = this.ctx.currentTime, d = k.d, D = this.D; this.gorev = t; if (!this.gz) this.hazirla(); const gz = this.gz!;
     const surus = d.basladi && !d.kaza && !d.bitti, v = d.hiz, w = kis(v / 22, 0, 1.25);
     // Geri sarma / yeniden başlatma
-    if (d.s < this.oncekiS - 25 || k.bolumSaati < this.oncekiSaat - 1) { if (this.sahne) { this.sahne = 0; this.muzik.sakin = false; this.muzik.bastan(false, t); } this.cekilme = 0; this.muzik.kapali = false; this.oncekiS = d.s; this.imlec = 0; }
+    const bastanMi = k.bolumSaati < this.oncekiSaat - 1; if (bastanMi && !this.sahne) this.muzik.yeniden();
+    if (d.s < this.oncekiS - 25 || bastanMi) { if (this.sahne) { this.sahne = 0; this.muzik.sakin = false; this.muzik.bastan(false, t); } this.cekilme = 0; this.muzik.kapali = false; this.oncekiS = d.s; this.imlec = 0; }
     this.oncekiSaat = k.bolumSaati;
     // Kamera yönü
     const e = k.kamera.matrixWorld.elements, kY = Math.atan2(-e[8], e[10]), bagil = d.hareketYonu - kY, sx = Math.sin(bagil), L = Math.hypot(e[0], e[2]) || 1, rx = e[0] / L, rz = e[2] / L;
@@ -115,17 +124,22 @@ export class Motor {
 
     // --- Rüzgâr ---
     const son = this.sahne ? 0 : kar01(3645, 3672, d.s), or = kar01(1040, 1160, d.s) * (1 - kar01(2040, 2160, d.s)), ko = kar01(2040, 2160, d.s) * (1 - kar01(2940, 3060, d.s)), se = kar01(2940, 3060, d.s), zi = 1 - kar01(1040, 1160, d.s);
-    const acik = (zi * 0.8 + or * 0.66 + ko * 0.72 + se * 0.6) * (1 - 0.65 * son), hava = d.havada ? 1.3 : 1, es = 1 + 0.16 * Math.sin(t * 0.7) * Math.sin(t * 0.31 + 2) + 0.07 * Math.sin(t * 2.3);
-    D.ruzgarAlt.g.git((0.12 * zi + 0.05 + 1.45 * Math.pow(w, 1.6)) * acik * hava * es, 0.14, t); D.ruzgarAlt.f.git(150 + 560 * w * es, 0.16, t); D.ruzgarAlt.pan.git(kis(sx * 1.1 + 0.12 * Math.sin(t * 0.43), -0.6, 0.6), 0.2, t);
-    D.ruzgarUst.g.git((0.02 + 1.25 * Math.pow(w, 2.1)) * acik * hava * es * (1 - 0.22 * d.kapanma), 0.12, t); D.ruzgarUst.f.git(420 + 1500 * w * (0.9 + 0.1 * es) + 350 * d.kapanma * w, 0.14, t); D.ruzgarUst.pan.git(kis(sx * 1.9 + d.yatma * 0.12 + 0.2 * Math.sin(t * 0.29 + 1), -0.9, 0.9), 0.16, t);
+    const acik = (zi * 0.8 + or * 0.66 + ko * 0.72 + se * 0.6) * (1 - 0.65 * son), hava = d.havada ? 1.25 : 1, ferah = d.havada ? 1 : 0, turbo = surus && d.turbo > 0 ? d.turboGuc : 0, es = 1 + 0.16 * Math.sin(t * 0.7) * Math.sin(t * 0.31 + 2) + 0.07 * Math.sin(t * 2.3);
+    D.ruzgarAlt.g.git((0.12 * zi + 0.05 + 1.45 * Math.pow(w, 1.6)) * acik * (ferah ? 0.85 : 1) * es, 0.14, t); D.ruzgarAlt.f.git(150 + 560 * w * es, 0.16, t); D.ruzgarAlt.pan.git(kis(sx * 1.1 + 0.12 * Math.sin(t * 0.43), -0.6, 0.6), 0.2, t);
+    D.ruzgarUst.g.git((0.02 + 1.25 * Math.pow(w, 2.1)) * acik * hava * hava * es * (1 - 0.22 * d.kapanma), 0.12, t); D.ruzgarUst.f.git(420 + 1500 * w * (0.9 + 0.1 * es) + 350 * d.kapanma * w + 900 * ferah, 0.14, t); D.ruzgarUst.pan.git(kis(sx * 1.9 + d.yatma * 0.12 + 0.2 * Math.sin(t * 0.29 + 1), -0.9, 0.9), 0.16, t);
 
     // --- Kızak ---
     const yerde = surus && !d.havada, bas = kis(v / 15, 0, 1.3), yuk = 1 + 0.35 * kis(Math.abs(d.yanalIvme) / 8, 0, 1), kay = yerde ? d.kayma : 0;
     for (const y of YUZEYLER) { const q = YUZEY[y], x = D[y], bu = yerde && d.yuzey === y; x.g.git(bu ? q.kat * Math.pow(bas, 1.05) * yuk * (1 - 0.35 * kay) * (1 - 0.3 * son) : 0, d.havada ? 0.018 : 0.05, t); if (bu) { x.f.git(ara(q.f0, q.f1, kis(w, 0, 1)), 0.08, t); x.hiz.git(q.r0 + q.r1 * w, 0.1, t); x.pan.git(kis(d.yatma * 0.22, -0.3, 0.3), 0.1, t); } }
     const yumusak = d.yuzey !== 'tas' && d.yuzey !== 'buz'; D.sarsinti.g.git(yerde && yumusak ? 0.5 * kar01(0.12, 0.8, d.titresim) * bas : 0, 0.04, t); D.sarsinti.hiz.git(0.55 + 0.5 * w, 0.1, t);
     let aci = d.burun - d.hareketYonu; aci = Math.abs(Math.atan2(Math.sin(aci), Math.cos(aci))); const kes = kay * kis(0.35 + aci * 1.15, 0, 1.1) * kis(v / 14, 0, 1.25);
-    D.kesik.g.git(kes * (yumusak ? 1.9 : 0.9), 0.045, t); D.kesik.f.git(420 + 900 * w + 700 * aci, 0.08, t); D.kesik.hiz.git(0.62 + 0.55 * w - 0.12 * aci, 0.08, t); D.kesik.pan.git(-d.kaymaYonu * 0.3 * kay, 0.1, t);
-    D.serpinti.g.git(kes * (yumusak ? 0.95 : 0.4) * (0.5 + 0.6 * w), 0.06, t); D.serpinti.f.git(2300 - 1300 * kis(aci * 1.3, 0, 1), 0.1, t); D.serpinti.hiz.git(0.8 + 0.35 * w, 0.1, t); D.serpinti.pan.git(-d.kaymaYonu * 0.45 * kay, 0.1, t);
+    // Kayma doluşu: kesilen kar ve ıslık kademe kademe tizleşir; bırakınca hemen boşalır
+    const sarj = yerde && d.kaymaYonu !== 0 ? kis(d.sarj, 0, 3) : 0, kademe = Math.floor(sarj), tiz = 1 + 0.14 * sarj, dolar = kis(sarj * 4, 0, 1); this.dolu = sarj;
+    D.sarj.g.git(dolar * (0.85 + 0.3 * kademe), sarj > 0 ? 0.06 : 0.025, t); D.sarj.hiz.git(KADEME[kademe] * (1 + 0.1 * (sarj - kademe)), 0.035, t); D.sarj.pan.git(-d.kaymaYonu * 0.25, 0.1, t);
+    D.kesik.g.git(kes * (yumusak ? 1.9 : 0.9), 0.045, t); D.kesik.f.git((420 + 900 * w + 700 * aci) * (1 + 0.45 * sarj), 0.08, t); D.kesik.hiz.git((0.62 + 0.55 * w - 0.12 * aci) * tiz, 0.06, t); D.kesik.pan.git(-d.kaymaYonu * 0.3 * kay, 0.1, t);
+    D.serpinti.g.git(kes * (yumusak ? 0.95 : 0.4) * (0.5 + 0.6 * w), 0.06, t); D.serpinti.f.git(2300 - 1300 * kis(aci * 1.3, 0, 1), 0.1, t); D.serpinti.hiz.git((0.8 + 0.35 * w) * tiz, 0.08, t); D.serpinti.pan.git(-d.kaymaYonu * 0.45 * kay, 0.1, t);
+    // Turbo: rüzgâr ve alçak uğultu
+    D.turboRuzgar.g.git(turbo ? 0.85 + 0.35 * turbo : 0, turbo ? 0.05 : 0.22, t); D.turboRuzgar.hiz.git(0.85 + 0.12 * turbo, 0.15, t); D.turboUgultu.g.git(turbo ? 0.7 + 0.3 * turbo : 0, turbo ? 0.07 : 0.3, t); D.turboUgultu.hiz.git(0.9 + 0.07 * turbo, 0.2, t);
     // Ahşap gıcırtısı: ağırlık değişince ve sarsıntıda
     const dy = Math.abs(d.yatma - this.oncekiYatma) / Math.max(k.dt, 0.004); this.oncekiYatma = d.yatma;
     if (surus && v > 3 && t > this.gicirT) { const z = kis(dy / 5, 0, 1) * 0.6 + d.titresim * 0.3 + d.zorlanma * 0.25; if (z > 0.22 && this.r() < z * 0.12 * (k.dt * 60)) { this.at(this.sec('gicir', 8), 0.12 + 0.26 * kis(z, 0, 1), { pan: kis(d.yatma * 0.4, -0.5, 0.5), oran: 0.88 + this.r() * 0.26, lp: 4200 }); this.gicirT = t + 0.35 + this.r() * 1.1; } }
@@ -135,7 +149,7 @@ export class Motor {
     const on = d.s + v * VUUS_TEPE; if (this.imlec === 0) while (this.imlec < gz.length && gz[this.imlec].s < on) this.imlec++;
     for (; this.imlec < gz.length && gz[this.imlec].s < on; this.imlec++) { const g = gz[this.imlec], du = g.u - d.u, uz = Math.max(0, Math.abs(du) - g.yari); if (surus && v > 5 && uz < g.menzil) this.vuus(g, Math.sign(du) || 1, uz, v, false, t); }
     this.oncekiS = d.s;
-    for (const o of k.olaylar) this.olay(o, k, t);
+    for (const o of k.olaylar) { this.olay(o, k, t); olayCal(this, o, t); }
 
     // --- Teleferik: gerçek konumundan ---
     const kx = k.kabin.x - e[12], ky = k.kabin.y - e[13], kz = k.kabin.z - e[14], uz = Math.hypot(kx, ky, kz) || 1, yan = (kx * rx + kz * rz) / uz, zay = 1 / (1 + Math.pow(uz / 20, 1.4)), kp = kis(yan * 0.95, -0.9, 0.9), lp = 700 + 7000 * Math.exp(-uz / 60), kh = this.sahne || k.kabin.s >= 3833 ? 0 : 1;
@@ -155,14 +169,19 @@ export class Motor {
     if (surus && t > this.nefesT && !this.durak) { const al = this.nefesAl; this.nefesAl = !al; const g = (al ? 0.62 : 0.85) * ara(0.07, 0.6, son) * (0.85 + 0.3 * this.r()); this.at(this.sec(al ? 'nefesAl' : 'nefesVer', 3), g, { oran: 1 + 0.12 * efor, lp: 6500 }); this.nefesT = t + (al ? ara(0.85, 0.56, efor) : ara(1.5, 0.82, efor)); }
 
     // --- Müzik ---
-    if (son > 0.3 && !this.sahne) { if (!this.cekilme) this.cekT = t; this.cekilme = 1; } else if (this.sahne) this.cekilme = 0;
-    if (this.cekilme && t > this.cekT + 7) this.muzik.kapali = true;
+    if (son > 0.3 && !this.sahne) this.cekilme = 1; else if (this.sahne) this.cekilme = 0;
+    // Son 150 m. Bölüm bitişini Kare.bitis verir; yoksa parkurun sonu sayılır
+    const kalan = ((k as Kare & { bitis?: number }).bitis ?? TOPLAM) - d.s;
+    const basaBas = Math.abs(fark) <= 5; // fark azsa gerilim 300 m'de 0,4'ten başlar, 150 m'de tamdır
+    this.muzik.gerilim = !surus || kalan <= 0 ? 0 : basaBas && kalan < 300 ? Math.min(1, 0.4 + (300 - kalan) / 250) : kalan < 150 ? 1 - kalan / 150 : 0;
+    if (surus && basaBas && kalan > 0 && kalan < 300 && Math.abs(fark - this.tikFark) >= 0.5) { this.tikFark = fark; this.at('tek2', 0.3, { cikis: this.arayuzG, oran: 2 }); } this.muzik.cekik = !!this.cekilme;
+    this.muzik.zincir = k.kombo?.halka ?? 0; this.muzik.turbo = surus && d.turbo > 0 ? d.turboGuc : 0;
     const yakinYaris = Math.exp(-((fark / 3.5) ** 2)), hedef = surus ? kis(kar01(4, 21, v) * 0.72 + 0.2 * yakinYaris + (fark < 0 ? 0.1 : 0.04) + 0.08 * d.kapanma, 0, 1) : 0.08; this.y += (hedef - this.y) * Math.min(1, k.dt * (hedef > this.y ? 0.35 : 0.22));
     this.muzik.yogunluk = this.kazada ? Math.min(this.y, 0.3) : this.y; this.muzik.fark = fark;
     if (t > this.dengeT) { this.dengeT = t + 0.25; this.muzik.dengele(t); }
-    this.pMuz.git(this.a.muzik * 0.62 * (this.cekilme ? 0 : this.durak ? 0.55 : this.sahne === 2 ? 0.95 : 1), this.cekilme ? 1.1 : 0.25, t);
+    this.pMuz.git(this.a.muzik * 0.9 * (this.durak ? 0.55 : this.cekilme ? 0.5 : this.sahne === 2 ? 0.95 : 1), this.cekilme ? 1.1 : 0.25, t);
     if (!this.kazada && t > this.lpKilit) this.pLp.git(this.durak ? 900 : 17000, 0.12, t);
   }
   /** Oyun kareleri kesildiyse (menü, yükleme) dünya seslerini kıs; müzik sürsün */
-  nabiz() { const t = this.ctx.currentTime; if (t - this.gorev > 0.6) { this.pDunya.git(0, 0.2, t); this.pMuz.git(this.cekilme && !this.sahne ? 0 : this.a.muzik * 0.62, 0.3, t); if (t > this.dengeT) { this.dengeT = t + 0.25; this.muzik.dengele(t); } } this.muzik.planla(0.45); }
+  nabiz() { const t = this.ctx.currentTime; if (t - this.gorev > 0.6) { this.pDunya.git(0, 0.2, t); this.pMuz.git(this.a.muzik * 0.9 * (this.cekilme && !this.sahne ? 0.5 : 1), 0.3, t); if (t > this.dengeT) { this.dengeT = t + 0.25; this.muzik.dengele(t); } } this.muzik.planla(0.45); }
 }

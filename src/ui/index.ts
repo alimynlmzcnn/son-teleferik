@@ -1,11 +1,28 @@
+import { albumKur } from './album';
+import { fotoKur } from './foto';
+import { ligKur, type LigGorunum } from './lig';
+import { rozetDuyur, rozetKur } from './rozet';
+import type { Ani, KariyerSatiri, Rozet } from '../contracts/ek';
+import type { FotoDenetim } from '../oyun/foto';
 import './stil.css';
 import { M } from './dil';
 import { ayarlariOku, ayarlariYaz, KALITELER, MODLAR, rekorOku, varsayilanTuslar, type Ayarlar, type Eylem, type KaliteSecimi, type Mod } from './kayit';
 import { bolumAraligi, hatNokta, hatYolu, YolCizgisi } from './cizgi';
 import type { GirdiYoneticisi } from './girdi';
+import type { EsyaTuru, MenuEk, PuanOlay, Secim, SonucEk } from '../contracts/ilerleme';
+import type { KizakDurum, Olay } from '../contracts/types';
+import type { Atolye } from '../oyun/atolye';
+import { atolyeEkranKur } from './atolye';
+import { ESYALAR } from '../oyun/atolye';
+import { hudKur, type HudVeri } from './hud';
+import { ipucuKur } from './ipucu';
+import { menuEkKur } from './menuek';
+import { el, kabinCiz, ondalik, sayiYaz, sureYaz, sv, tusAdi, type Cocuk, type OdulSesi } from './ortak';
+import { sonucKur } from './sonuc';
 
 export type { Ayarlar, Mod } from './kayit';
-export type Ekran = 'yukleme' | 'menu' | 'surus' | 'duraklat' | 'sonuc' | 'ayar' | 'webgpuYok' | 'acilis' | 'son';
+export { farkYaz, sureYaz, tusAdi } from './ortak';
+export type Ekran = 'yukleme' | 'menu' | 'surus' | 'duraklat' | 'sonuc' | 'ayar' | 'webgpuYok' | 'acilis' | 'son' | 'atolye' | 'lig' | 'rozet' | 'album' | 'foto';
 export type Kisi = 'ece' | 'deniz' | 'kemal';
 export interface ArayuzGeri {
   basla(mod: Mod): void;
@@ -18,6 +35,22 @@ export interface ArayuzGeri {
   sesTik(ad: 'sec' | 'tikla' | 'mesaj'): void;
   /** Dokunmatik duraklat düğmesi. */
   duraklat?(): void;
+  gunluk(): void;
+  /** Bağlantıyla gelen meydan okumayı başlatır */
+  meydan(): void;
+  meydanBaglantisi(): string | null;
+  menuEk(): MenuEk;
+  atolye: Atolye; seviye(): number;
+  /** Verilirse menüde düğmesi belirir */
+  lig?(): void; rozet?(): void; album?(): void;
+  gorevDegistir(i: number): void; gorevDegisebilir(): boolean;
+  sinavBasla(id: string): void;
+  /** Son inişi yayın gibi gösterir */
+  izle(): void;
+  fotoAc(): void; fotoKapat(): void; fotoCek(): Promise<Blob>;
+  /** Önizleme: açılınca ve kapanınca, tür değişince, eşya denenince */
+  atolyeAcik(acik: boolean): void; atolyeBak(t: EsyaTuru): void; esyaDene(s: Secim): void;
+  odul: OdulSesi;
 }
 export interface SuruVeri {
   hiz: number; // km/s
@@ -26,8 +59,11 @@ export interface SuruVeri {
   s: number;
   kabinYon: { x: number; y: number } | null; // kadraj dışı kabin; -1..1, +y yukarı
   kabinS: number;
+  ek: HudVeri; d: KizakDurum;
+  /** Bu karenin simülasyon olayları; ipuçları bunlarla tetiklenir */
+  olaylar?: readonly Olay[];
 }
-export interface SonucVeri { mod: Mod; sure: number; fark: number; puan: number; rekor: boolean; kaza: number; kazandi: boolean }
+export interface SonucVeri { mod: Mod; sure: number; fark: number; puan: number; rekor: boolean; kaza: number; kazandi: boolean; ek: SonucEk | null; /** Sınav sonucu gibi tek satırlık haber */ haber?: string }
 export interface Arayuz {
   readonly ayarlar: Ayarlar;
   readonly mod: Mod;
@@ -40,6 +76,13 @@ export interface Arayuz {
   altyazi(kim: Kisi, metin: string): void;
   kaza(acik: boolean): void;
   sonuc(v: SonucVeri): void;
+  ligAc(v: LigGorunum): void; rozetAc(v: { rozetler: Rozet[]; kariyer: KariyerSatiri[] }): void; albumAc(v: { anilar: Ani[]; bulunan: ReadonlySet<number> }): void;
+  fotoAc(f: FotoDenetim): void; fotoKapat(): void;
+  /** Tekrar izlenirken sonuç paneli gizlenir */
+  izleniyor(acik: boolean): void;
+  /** Kombo ve puan anları */
+  olay(o: PuanOlay): void;
+  /** Kısa bildirim */
   puanPatla(metin: string): void;
   karartma(o: number): void;
   siyahBant(acik: boolean): void;
@@ -48,39 +91,6 @@ export interface Arayuz {
   /** Girdiyi ekrana göre açıp kapatır, tuş ayarlarını iletir. */
   girdiBagla(g: GirdiYoneticisi): void;
   temizle(): void;
-}
-
-type Cocuk = Node | string;
-function el<K extends keyof HTMLElementTagNameMap>(tur: K, sinif = '', oz: Record<string, string> = {}, ...c: Cocuk[]): HTMLElementTagNameMap[K] {
-  const e = document.createElement(tur); if (sinif) e.className = sinif;
-  for (const a in oz) e.setAttribute(a, oz[a]);
-  e.append(...c); return e;
-}
-const NS = 'http://www.w3.org/2000/svg';
-function sv(tur: string, oz: Record<string, string | number>, ...c: Node[]): SVGElement {
-  const e = document.createElementNS(NS, tur); for (const a in oz) e.setAttribute(a, String(oz[a])); e.append(...c); return e;
-}
-/** Asılı kabin; (0,0) kablodaki makara. Adın "i" noktası, yükleme göstergesi ve fark simgesi aynı kabindir. */
-const kabinCiz = () => sv('g', { class: 'st-kabin' },
-  sv('path', { d: 'M-3.4 0H3.4M0 0V7.5', class: 'aski' }),
-  sv('rect', { x: -7, y: 7, width: 14, height: 11.5, rx: 2.6, class: 'govde' }),
-  sv('path', { d: 'M-4.6 10h3.8v3.6h-3.8zM.8 10h3.8v3.6H.8z', class: 'cam' }));
-
-/** 72,43 -> "1:12,4" */
-export function sureYaz(t: number): string {
-  const o = Math.max(0, Math.floor(t * 10 + 1e-6)), sn = Math.floor(o / 10) % 60;
-  return `${Math.floor(o / 600)}:${sn < 10 ? '0' : ''}${sn},${o % 10}`;
-}
-const ondalik = (v: number) => (Math.round(Math.abs(v) * 10) / 10).toFixed(1).replace('.', ',');
-export function farkYaz(f: number): string {
-  return Math.abs(f) < 0.05 ? M.surus.basabas : `${ondalik(f)} ${M.surus.saniye} ${f > 0 ? M.surus.onde : M.surus.geride}`;
-}
-const sayiYaz = (n: number) => Math.round(n).toLocaleString('tr-TR');
-
-let duzen: { get(k: string): string | undefined } | null = null;
-(navigator as { keyboard?: { getLayoutMap?(): Promise<typeof duzen> } }).keyboard?.getLayoutMap?.().then((d) => { duzen = d; }, () => {});
-export function tusAdi(kod: string): string {
-  return M.tus[kod] ?? duzen?.get(kod)?.toLocaleUpperCase('tr') ?? kod.replace(/^(Key|Digit)/, '');
 }
 
 export function arayuzKur(kok: HTMLElement, g: ArayuzGeri): Arayuz {
@@ -116,9 +126,13 @@ export function arayuzKur(kok: HTMLElement, g: ArayuzGeri): Arayuz {
     b.addEventListener('click', () => sec(m)); b.addEventListener('dblclick', () => g.basla(m));
     secenek.set(m, b); mHat.append(b);
   }
+  const menuEk = menuEkKur({ dugme, degistir: (i) => { g.gorevDegistir(i); menuEk.guncelle(g.menuEk(), mod); }, degisebilir: () => g.gorevDegisebilir(), gunluk: () => g.gunluk(), meydan: () => g.meydan(), atolye: () => atolyeAc(),
+    alinir: () => { const s = g.seviye(); return ESYALAR.some((x) => g.atolye.durum(x, s) === 'alinir'); },
+    lig: g.lig && (() => g.lig!()), rozet: g.rozet && (() => g.rozet!()), album: g.album && (() => g.album!()) });
+  const ayarDugme = dugme(M.menu.ayarlar, 'st-yan', () => ayarAc());
   const eMenu = el('section', 'st-ekran st-menu', { 'aria-label': M.ad }, ad, mSvg, mHat,
-    el('div', 'st-m-bilgi', {}, el('div', '', { 'aria-live': 'polite' }, mAd, mTanim, mRekor),
-      el('div', 'st-dugmeler', {}, kayDugme, dugme(M.menu.ayarlar, 'st-yan', () => ayarAc()))));
+    el('div', 'st-m-bilgi', {}, menuEk.kok, el('div', '', { 'aria-live': 'polite' }, mAd, mTanim, mRekor),
+      el('div', 'st-dugmeler', {}, kayDugme, ayarDugme), menuEk.alt), menuEk.bant);
 
   function sec(m: Mod, bildir = true) {
     if (bildir && m === mod) return;
@@ -126,7 +140,9 @@ export function arayuzKur(kok: HTMLElement, g: ArayuzGeri): Arayuz {
     for (const [k, b] of secenek) { b.setAttribute('aria-checked', String(k === m)); b.tabIndex = k === m ? 0 : -1; }
     mAd.textContent = M.bolum[m].ad; mTanim.textContent = M.bolum[m].tanim;
     const r = rekorOku(m); mRekor.textContent = r ? `${M.menu.rekor} ${sureYaz(r.sure)}` : M.menu.rekorYok;
-    menuCiz();
+    const v = g.menuEk(), acik = menuEk.guncelle(v, m);
+    for (const [k, b] of secenek) menuEk.madalya(b, M.bolum[k].ad, v, k, acik);
+    eMenu.classList.toggle('tam', acik); menuCiz();
     if (bildir) { g.sesTik('sec'); g.bolumOnizle(m); }
   }
   /** Kablo adın üstünden geçer, "i"de kabini taşır ve parkurun zirvesine bağlanır. Ölçü değişince yeniden çizilir. */
@@ -177,21 +193,27 @@ export function arayuzKur(kok: HTMLElement, g: ArayuzGeri): Arayuz {
   // İlk hareketten önce: kızak itilmeden kalkmaz, oyuncu bunu ekrandan öğrenir
   const hBasla = el('div', 'st-kaza st-basla', { role: 'status' }); hBasla.hidden = true;
   const hDur = odaksiz(dugme('', 'st-dur', () => g.duraklat?.(), { 'aria-label': M.surus.duraklat }));
-  const hud = el('div', 'st-hud', {}, hSure, hFark, yol.c, el('p', 'st-hiz', {}, hHiz, el('span', 'st-birim', {}, M.surus.hizBirim)), hPuanKap, hOk);
-  const eSurus = el('section', 'st-ekran st-surus', { 'aria-label': M.ad }, hud, hMesaj, hKaza, hBasla, hDur);
+  const hudEk = hudKur(), ipucuK = ipucuKur();
+  const hud = el('div', 'st-hud', {}, hSure, hFark, yol.c, el('p', 'st-hiz', {}, hHiz, el('span', 'st-birim', {}, M.surus.hizBirim)), hPuanKap, hOk, hudEk.kok);
+  const eSurus = el('section', 'st-ekran st-surus', { 'aria-label': M.ad }, hud, hMesaj, hKaza, hBasla, ipucuK.kok, hDur);
 
   // Duraklat
   const eDur = el('section', 'st-ekran st-panel', { role: 'dialog', 'aria-modal': 'true', 'aria-label': M.duraklat.baslik }, el('div', 'st-p-ic', {},
     el('h2', 'st-baslik', {}, M.duraklat.baslik),
-    el('div', 'st-liste', {}, dugme(M.duraklat.devam, 'st-ana', () => g.devam()), dugme(M.duraklat.yeniden, 'st-yan', () => g.yeniden()),
+    el('div', 'st-liste', {}, dugme(M.duraklat.devam, 'st-ana', () => g.devam()), dugme(M.duraklat.yeniden, 'st-yan', () => g.yeniden()), dugme('Fotoğraf', 'st-yan', () => g.fotoAc()),
       dugme(M.duraklat.menu, 'st-yan', () => g.menu()), dugme(M.duraklat.ayarlar, 'st-yan', () => ayarAc()))));
 
   // Sonuç
-  const sBaslik = el('h2', 'st-baslik'), sSure = el('p', 'st-s-sure st-rakam'), sFark = el('p', 'st-s-fark'), sRekor = el('p', 'st-s-rekor', {}, M.sonuc.rekor), sSatir = el('p', 'st-s-satir');
-  const sSiradaki = dugme('', 'st-ana', () => { const n = MODLAR[MODLAR.indexOf(mod) + 1]; if (n) { sec(n, false); g.basla(n); } });
-  const sYeniden = dugme(M.sonuc.yeniden, 'st-yan', () => g.yeniden());
-  const eSonuc = el('section', 'st-ekran st-sonuc', { 'aria-label': M.sonuc.sure }, el('div', 'st-s-ic', { role: 'status' }, sBaslik, el('div', 'st-s-sira', {}, sSure, sRekor), sFark, sSatir),
-    el('div', 'st-dugmeler', {}, sSiradaki, sYeniden, dugme(M.sonuc.menu, 'st-yan', () => g.menu())));
+  const sonucE = sonucKur({ dugme, odul: (ad, v) => g.odul(ad, v), basla: (m) => { sec(m, false); g.basla(m); }, yeniden: () => g.yeniden(), menu: () => g.menu(), atolye: () => { g.menu(); atolyeAc(); }, meydanBaglantisi: () => g.meydanBaglantisi() });
+  const eSonuc = sonucE.ekran;
+
+  // Atölye
+  const atolyeE = atolyeEkranKur({ tik: () => g.sesTik('sec'), dugme, odul: (ad, v) => g.odul(ad, v), atolye: g.atolye, seviye: () => g.seviye(), dene: (s) => g.esyaDene(s), bak: (t) => g.atolyeBak(t), geri: () => atolyeKapat() });
+  const geriMenu = () => goster('menu'), ligE = ligKur({ dugme, geri: geriMenu, sinavBasla: (id) => g.sinavBasla(id) }), rozetE = rozetKur({ dugme, geri: geriMenu }), albumE = albumKur({ dugme, geri: geriMenu }), fotoE = fotoKur({ dugme, geri: () => g.fotoKapat(), cek: () => g.fotoCek() });
+  // Geçilen kasabalılar, yeni rozetler ve sınav sonucu: sonuç panelinin karşısında
+  const haberler = el('div', 'st-haberler', { role: 'status' }), izleD = dugme('İnişini izle', 'st-yan st-izle', () => g.izle()); sonucE.ekran.append(haberler, izleD);
+  function atolyeAc() { g.atolyeAcik(true); atolyeE.ac(); goster('atolye'); }
+  function atolyeKapat() { atolyeE.kapat(); g.atolyeAcik(false); goster('menu'); menuEk.atolyeDugme.focus({ preventScroll: true }); }
 
   // Ayarlar
   const degisti = () => { ayarlariYaz(ayar); ayarUygula(); g.ayarDegisti(ayar); };
@@ -246,19 +268,20 @@ export function arayuzKur(kok: HTMLElement, g: ArayuzGeri): Arayuz {
   const aGec = odaksiz(dugme('', 'st-ipucu st-gec', () => g.devam()));
   const eSahne = el('section', 'st-ekran st-sahne', { 'aria-label': M.ad }, aGec);
   const bantlar = el('div', 'st-bant', { 'aria-hidden': 'true' }), alt = el('p', 'st-altyazi', { 'aria-live': 'polite' }), kara = el('div', 'st-kara', { 'aria-hidden': 'true' });
-  st.append(kara, bantlar, eYukleme, eMenu, eSurus, eSahne, alt, eSonuc, eDur, eAyar, eYok);
+  st.append(kara, bantlar, eYukleme, eMenu, eSurus, eSahne, alt, eSonuc, eDur, eAyar, atolyeE.ekran, ligE.ekran, rozetE.ekran, albumE.ekran, fotoE.ekran, eYok);
   kok.append(st);
 
-  const EKRANLAR: Record<Ekran, HTMLElement> = { yukleme: eYukleme, menu: eMenu, surus: eSurus, duraklat: eDur, sonuc: eSonuc, ayar: eAyar, webgpuYok: eYok, acilis: eSahne, son: eSahne };
+  const EKRANLAR: Record<Ekran, HTMLElement> = { yukleme: eYukleme, menu: eMenu, surus: eSurus, duraklat: eDur, sonuc: eSonuc, ayar: eAyar, webgpuYok: eYok, acilis: eSahne, son: eSahne, atolye: atolyeE.ekran, lig: ligE.ekran, rozet: rozetE.ekran, album: albumE.ekran, foto: fotoE.ekran };
   const OYUNDA: readonly Ekran[] = ['surus', 'acilis', 'son'];
   function goster(e: Ekran) {
-    simdi = e; st.dataset.ekran = e;
+    const onceki = simdi; simdi = e; st.dataset.ekran = e;
     const a = EKRANLAR[e]; for (const x of new Set(Object.values(EKRANLAR))) x.hidden = x !== a;
     if (girdi) girdi.etkin = OYUNDA.includes(e);
     if (e === 'menu') sec(mod, false);
-    if (e === 'surus') yol.olc();
+    if (e === 'surus') { yol.olc(); if (onceki !== 'duraklat') { hudEk.sifirla(); ipucuK.sifirla(); } }
     if (e !== 'surus') hBalon.hidden = true;
-    const ilk = e === 'menu' ? kayDugme : e === 'sonuc' ? (sSiradaki.hidden ? sYeniden : sSiradaki) : e === 'ayar' ? aGovde.querySelector<HTMLElement>('select') : a.querySelector<HTMLElement>('.st-ana');
+    if (e !== 'acilis' && e !== 'son') alt.replaceChildren();
+    const ilk = e === 'menu' ? kayDugme : e === 'sonuc' ? sonucE.odak() : e === 'atolye' ? atolyeE.odak() : e === 'lig' ? ligE.odak() : e === 'rozet' ? rozetE.odak() : e === 'album' ? albumE.odak() : e === 'foto' ? fotoE.odak() : e === 'ayar' ? aGovde.querySelector<HTMLElement>('select') : a.querySelector<HTMLElement>('.st-ana');
     if (ilk && !OYUNDA.includes(e)) ilk.focus({ preventScroll: true }); else (document.activeElement as HTMLElement | null)?.blur?.();
   }
   function ayarUygula() {
@@ -275,16 +298,28 @@ export function arayuzKur(kok: HTMLElement, g: ArayuzGeri): Arayuz {
   addEventListener('keydown', (e) => {
     if (tusBekleyen) { e.preventDefault(); e.stopImmediatePropagation(); if (e.key === 'Tab') tuslariYaz(); else if (e.code) tusVer(e.code); return; }
     if (OYUNDA.includes(simdi) || e.ctrlKey || e.metaKey || e.altKey) return;
+    // Bu ekranlarda oyunun tuş dinleyicisi kapalıdır; tek tuşla baştan başlamak yine de çalışmalı
+    if ((simdi === 'sonuc' || simdi === 'duraklat') && !e.repeat && ayar.tuslar.yeniden.includes(e.code)) { e.preventDefault(); e.stopImmediatePropagation(); g.yeniden(); return; }
     if (e.key === 'Escape') {
-      if (simdi === 'ayar') ayarKapat(); else if (simdi === 'duraklat') g.devam(); else return;
+      if (simdi === 'ayar') ayarKapat(); else if (simdi === 'duraklat') g.devam(); else if (simdi === 'atolye') atolyeKapat(); else if (simdi === 'lig' || simdi === 'rozet' || simdi === 'album') geriMenu(); else if (simdi === 'foto') g.fotoKapat(); else if (simdi === 'sonuc') g.menu(); else if (simdi === 'menu') kayDugme.focus(); else return;
       e.preventDefault(); e.stopImmediatePropagation(); return;
     }
     const yon = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? -1 : 0;
     if (!yon) return;
     const h = document.activeElement;
     if (simdi === 'menu') {
-      const n = MODLAR[Math.min(MODLAR.length - 1, Math.max(0, MODLAR.indexOf(mod) + yon))]; sec(n);
-      if (h?.getAttribute('role') === 'radio') secenek.get(n)!.focus(); e.preventDefault(); return;
+      // Kay'da ya da haritada yukarı/aşağı bölüm seçer; sağ/sol bütün düğmeleri dolaşır
+      const radyo = h?.getAttribute('role') === 'radio', dikey = e.key === 'ArrowUp' || e.key === 'ArrowDown';
+      if (radyo && e.key === 'ArrowLeft') kayDugme.focus();
+      // Listenin ucunda yukarı/aşağı düğmelere geçer: koldan da her düğmeye ulaşılır
+      else if ((radyo || (dikey && (!h || h === document.body || h === kayDugme))) && MODLAR[MODLAR.indexOf(mod) + yon]) {
+        const n = MODLAR[MODLAR.indexOf(mod) + yon]; sec(n);
+        if (radyo) secenek.get(n)!.focus();
+      } else {
+        const l = [kayDugme, ayarDugme, ...menuEk.dugmeler()].filter((x) => x.offsetParent), i = l.indexOf(h as HTMLButtonElement);
+        (radyo ? kayDugme : l[(Math.max(0, i) + yon + l.length) % l.length]).focus();
+      }
+      e.preventDefault(); return;
     }
     if (h instanceof HTMLSelectElement && e.isTrusted) return;
     if (h instanceof HTMLInputElement && h.type === 'range' && /Left|Right/.test(e.key)) {
@@ -339,7 +374,8 @@ export function arayuzKur(kok: HTMLElement, g: ArayuzGeri): Arayuz {
           okUc.style.transform = `rotate(${Math.atan2(-y, x)}rad)`;
         }
       }
-      yol.ciz(v.s, v.hiz / 3.6, v.kabinS, ayar.renkKoru);
+      yol.ciz(v.s, v.hiz / 3.6, v.kabinS, ayar.renkKoru); hudEk.guncelle(v.ek, v.fark, v.s); ipucuK.guncelle(v.d);
+      if (v.olaylar) for (const o of v.olaylar) ipucuK.olay(o);
     },
     mesaj(kim, metin, ms = 2500) {
       clearTimeout(mesajT); hBalon.className = `st-balon ${kim}`; hBalon.replaceChildren(el('b', '', {}, M.kisi[kim]), metin); hBalon.hidden = false; g.sesTik('mesaj');
@@ -348,13 +384,14 @@ export function arayuzKur(kok: HTMLElement, g: ArayuzGeri): Arayuz {
     altyazi(kim, metin) { alt.className = `st-altyazi ${kim}`; if (metin) alt.replaceChildren(el('b', '', {}, M.kisi[kim]), ' ', metin); else alt.replaceChildren(); },
     kaza(acik) { hKaza.hidden = !acik; st.classList.toggle('kazada', acik); },
     sonuc(v) {
-      mod = v.mod;
-      const siradaki = v.kazandi && v.mod !== 'tam' ? MODLAR[MODLAR.indexOf(v.mod) + 1] : null;
-      sBaslik.textContent = v.kazandi ? M.sonuc.kazandi : M.sonuc.kaybetti; sSure.textContent = sureYaz(v.sure); sRekor.hidden = !v.rekor;
-      sFark.textContent = `${M.bolum[v.mod].ad}, ${farkYaz(v.fark)}`; sSatir.textContent = `${sayiYaz(v.puan)} ${M.surus.puan}, ${v.kaza ? `${v.kaza} ${M.sonuc.kaza.toLocaleLowerCase('tr')}` : `${M.sonuc.kaza.toLocaleLowerCase('tr')} ${M.sonuc.kazaYok}`}`;
-      sSiradaki.hidden = !siradaki; if (siradaki) sSiradaki.textContent = `${M.sonuc.siradaki}: ${M.bolum[siradaki].ad}`;
-      sYeniden.className = siradaki ? 'st-yan' : 'st-ana'; goster('sonuc');
+      mod = v.mod; sonucE.goster(v); izleD.hidden = !v.ek;
+      haberler.replaceChildren(...(v.haber ? [el('p', 'st-haber', {}, v.haber)] : []), ...(v.ek?.lig ?? []).slice(-2).map((r) => el('p', 'st-haber', {}, el('b', '', {}, `${r.unvan.includes(' ') ? r.ad : `${r.unvan} ${r.ad}`} geçildi`), ` "${r.soz}"`)), ...(v.ek?.rozet ?? []).slice(0, 3).map(rozetDuyur));
+      goster('sonuc');
     },
+    ligAc(v) { ligE.ac(v); goster('lig'); }, rozetAc(v) { rozetE.ac(v); goster('rozet'); }, albumAc(v) { albumE.ac(v); goster('album'); },
+    fotoAc(f) { goster('foto'); fotoE.ac(f); }, fotoKapat() { fotoE.kapat(); goster('duraklat'); },
+    izleniyor(a) { sonucE.ekran.classList.toggle('st-izleniyor', a); },
+    olay(o) { hudEk.olay(o); },
     puanPatla(metin) {
       hPatla.textContent = metin; patla?.cancel();
       const az = matchMedia('(prefers-reduced-motion: reduce)').matches;

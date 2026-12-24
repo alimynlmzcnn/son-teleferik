@@ -1,11 +1,14 @@
 import * as THREE from 'three/webgpu';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import type { DenizSistemi, YanKarakter } from '../contracts/sahne';
+import type { DenizSistemi, HayaletSistemi, YanKarakter } from '../contracts/sahne';
+import { bereKur } from './bere';
 import { Deniz } from './deniz';
+import { HayaletGorsel } from './hayalet';
 import { Iskelet, YayKemik } from './iskelet';
 import { karakterMalzemesi, malzemeAyar, type MalzemeAyar } from './malzeme';
 import { ayaktaPoz, can, oturPoz } from './pozlar';
 import { rapierHazir } from './ragdoll';
+import { karakterStilKur } from './stil';
 
 const TABAN = import.meta.env.BASE_URL;
 async function yukle(ad: string, ayar: MalzemeAyar) {
@@ -35,9 +38,11 @@ class Yan implements YanKarakter {
 }
 const TQ = new THREE.Quaternion(), TM = new THREE.Matrix4(), TV = new THREE.Vector3(), TX = new THREE.Vector3(1, 0, 0);
 
-export async function karakterYukle(): Promise<{ deniz: DenizSistemi; ece: YanKarakter; kemal: YanKarakter }> {
+export async function karakterYukle(): Promise<{ deniz: DenizSistemi; ece: YanKarakter; kemal: YanKarakter; hayalet: HayaletSistemi }> {
   const a = malzemeAyar(), b = malzemeAyar(); b.kar.value = 0.12; b.yansi.value = 0.9;
   const [d, k, e, m] = await Promise.all([yukle('karakter-deniz', a), yukle('kizak', a), yukle('karakter-ece', b), yukle('karakter-kemal', b), rapierHazir()]);
+  const bere = await bereKur(d), hayalet = new HayaletGorsel(d, k); // Deniz modeli sahiplenmeden önce kopyalanır
   const deniz = new Deniz(new Iskelet(d, d.userData), d, k, a), ece = new Yan(new Iskelet(e, e.userData), e, 0, 'ece'), kemal = new Yan(new Iskelet(m, m.userData), m, 1, 'kemal'); ece.ekler = e.userData; kemal.ekler = m.userData;
-  return { deniz, ece, kemal };
+  const stil = karakterStilKur({ deniz: d, kizak: k, ayar: a }); deniz.stil = (s) => { stil(s); bere(s.bere); };
+  return { deniz, ece, kemal, hayalet };
 }

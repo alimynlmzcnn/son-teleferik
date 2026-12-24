@@ -1,8 +1,9 @@
 import * as THREE from 'three/webgpu';
-import { cameraPosition, clamp, dot, exp, float, Fn, fog, max, mix, normalize, oneMinus, positionWorld, pow, smoothstep, texture, uniform, vec2, vec3 } from 'three/tsl';
+import { abs, cameraPosition, clamp, dot, exp, float, Fn, fog, fwidth, If, log, max, mix, normalize, oneMinus, positionWorld, pow, select, smoothstep, texture, uniform, vec2, vec3 } from 'three/tsl';
 import { ara, kar01, kis } from '../core/rng';
 import { gunesAcisi } from '../track/parkur';
 import { ortakGurultu } from './dokular';
+import { atolyeKubbesi, ayCiz, bosAnahtar, gokAni, GOKLER, HAVA, type Gok } from './gok';
 
 /**
  * Tek ışık kaynağı gerçeği. Bütün malzemeler buradaki uniform'ları okur.
@@ -18,6 +19,13 @@ export const A = {
   gece: uniform(0), gunesDisk: uniform(1), zaman: uniform(0), ruzgar: uniform(1),
   kizak: uniform(new THREE.Vector3()), // oyuncunun dünya konumu
   kizakHiz: uniform(0),
+  yagis: uniform(1), // kar yağışının çarpanı; hava.ts okur
+  // Atölye gökleri (gok.ts). stil 0 iken gölgelendiriciler klasik dala girer, aşağıdakiler etkisizdir.
+  stil: uniform(0), orta: uniform(new THREE.Vector4()), hale: uniform(new THREE.Color()), sus: uniform(new THREE.Vector3()), // sus: buz halkası, güneş sütunu, disk
+  ay: uniform(0), yildiz: uniform(0), kutup: uniform(new THREE.Vector2()), // ay: yarıçapın sinüsü; kutup: perde ve samanyolu gücü
+  bulutGolge: uniform(new THREE.Color()), bulutAyar: uniform(new THREE.Vector4()), // eşik, geçiş, örtü, sıklık
+  katman: uniform(new THREE.Vector4(0, 0, 1, 0)), esinti: uniform(0), // katman: yoğunluk, üst kot, yumuşaklık, uzakta açık kalan pay
+  deniz: uniform(new THREE.Vector4(0, 1, 0, 0)), // bulut denizi: kot farkı, dalga payı, yakında açılma, şehir ışığı
 };
 type R3 = [number, number, number];
 interface Anahtar { a: number; ust: R3; ufuk: R3; gufuk: R3; mavi: R3; gunes: R3; siddet: number; gok: R3; gokS: number; yer: R3; sis: number; bulut: R3; poz: number; gece: number }
@@ -43,16 +51,36 @@ export class Atmosfer {
   gunes = new THREE.DirectionalLight(0xffffff, 5);
   gok = new THREE.HemisphereLight(0xffffff, 0xffffff, 1);
   kubbe: THREE.Mesh;
-  pozlama = 1; gece = 0;
+  pozlama = 1; gece = 0; private g: Gok | null = null; private o = bosAnahtar();
   constructor() {
     this.gunes.castShadow = true;
     const m = new THREE.MeshBasicNodeMaterial({ side: THREE.BackSide, depthWrite: false, fog: false });
-    m.colorNode = gokRengi(normalize(positionWorld.sub(cameraPosition)), true);
+    m.colorNode = kubbeRengi();
     this.kubbe = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), m);
     this.kubbe.scale.setScalar(9000); this.kubbe.frustumCulled = false; this.kubbe.renderOrder = -100;
   }
+  /** Atölyedeki gök seçimi: klasik, sabah, sis, dolunay, tipi, kutup. Uniform değiştirir, derleme yapmaz. */
+  gokSec(id: string) {
+    const g = this.g = GOKLER[id] ?? null, d = g?.deniz; A.stil.value = g ? 1 : 0; if (g?.ay) ayCiz();
+    A.yagis.value = 1; A.ruzgar.value = g ? g.ruzgar : 1; A.esinti.value = g ? g.esinti : 0; A.ay.value = Math.sin(((g?.ay ?? 0) * Math.PI) / 180); A.kutup.value.set(g?.kutup ?? 0, g?.samanyolu ?? 0);
+    if (d) A.deniz.value.fromArray(d); else A.deniz.value.set(0, 1, 0, 0); HAVA.pul = HAVA.ruzgar = HAVA.savrul = HAVA.perde = HAVA.akis = 0;
+  }
+  /** Seçili göğün renk ayarına eki; her karede bölümün kendi ayarından sonra çağrılır */
+  renkEk(P: { doygun: { value: number }; kontrast: { value: number }; sicak: { value: THREE.Color }; golge: { value: THREE.Color } }) {
+    if (!this.g) return; const o = this.o; P.doygun.value = o.doygun; P.kontrast.value = o.kontrast; P.sicak.value.setRGB(...o.sicak); P.golge.value.setRGB(...o.golge);
+  }
+  /** Atölye göğü: bütün değerler gok.ts anahtarlarından, tek geçişte */
+  private atolye(g: Gok, s: number, y: number, zaman: number) {
+    const o = this.o; gokAni(g, s, zaman, o); const a = (o.az * Math.PI) / 180, e = (o.el * Math.PI) / 180;
+    A.gokUst.value.setRGB(...o.ust); A.ufuk.value.setRGB(...o.ufuk); A.gunesUfuk.value.setRGB(...o.gufuk); A.sisMavi.value.setRGB(...o.mavi); A.gunesRenk.value.setRGB(...o.gunes); A.bulutRenk.value.setRGB(...o.bulut); A.bulutGolge.value.setRGB(...o.bulutG); A.hale.value.setRGB(...o.hale);
+    A.orta.value.fromArray(o.orta); A.sus.value.set(o.buz, o.sutun, o.disk); A.bulutAyar.value.fromArray(o.bulutA); A.katman.value.fromArray(o.katman); if (g.bagli) A.katman.value.y += y;
+    A.sisYogun.value = o.sis; A.sisTaban.value = y; A.gece.value = this.gece = o.gece; A.gunesDisk.value = o.isin; A.yildiz.value = o.yildiz; A.zaman.value = zaman; A.gunesYon.value.set(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e));
+    this.gunes.color.copy(A.gunesRenk.value); this.gunes.intensity = o.siddet; this.gok.color.setRGB(...o.gok); this.gok.groundColor.setRGB(...o.yer); this.gok.intensity = o.gokS; this.pozlama = o.poz;
+    A.yagis.value = o.hava[0]; HAVA.pul = o.hava[1]; HAVA.ruzgar = o.hava[2]; HAVA.savrul = o.hava[3]; HAVA.perde = o.perde[0]; HAVA.akis = o.perde[1];
+  }
   /** Oyuncunun parkur konumuna göre bütün ışığı ayarlar */
   guncelle(s: number, y: number, kam: THREE.Vector3, zaman: number) {
+    if (this.g) { this.atolye(this.g, s, y, zaman); this.kubbe.position.copy(kam); return; }
     const a = gunesAcisi(s); let i = 0; while (i < AN.length - 2 && AN[i + 1].a > a) i++;
     const p = AN[i], q = AN[i + 1], t = kis((p.a - a) / (p.a - q.a), 0, 1);
     e(A.gokUst.value, p.ust, q.ust, t); e(A.ufuk.value, p.ufuk, q.ufuk, t); e(A.gunesUfuk.value, p.gufuk, q.gufuk, t);
@@ -90,14 +118,32 @@ export const gokRengi = (yon: any, disk: boolean) => {
   c = c.add(A.gunesRenk.mul(dsk.mul(38)).mul(A.gunesDisk).mul(oneMinus(b.mul(0.6))));
   return c;
 };
+/** Kubbe: klasik dal eski hesabın aynısı; öteki dal sisle aynı sade gökten başlar */
+const kubbeRengi = () => Fn(() => {
+  const yon: any = normalize(positionWorld.sub(cameraPosition)).toVar(), px = fwidth(yon).length().mul(0.6).toVar(), c: any = vec3(0).toVar();
+  If(A.stil.lessThan(0.5), () => { c.assign(gokRengi(yon, true)); }).Else(() => { c.assign(gokRengi(yon, false)); atolyeKubbesi(A, yon, px, c); });
+  return c;
+})();
 /** scene.fogNode için: uzaklık + yükseklik sisi, önce maviye sonra ufuk rengine döner */
 export const sisDugumu = () => {
   const v = positionWorld.sub(cameraPosition), d = v.length(), yon = v.div(d);
   const ort = positionWorld.y.add(cameraPosition.y).mul(0.5).sub(A.sisTaban);
   const yuk = exp(clamp(ort.div(A.sisYukseklik), -1.2, 5).negate()).clamp(0.12, 2.2);
-  const ham = oneMinus(exp(d.mul(A.sisYogun).mul(yuk).negate())), f = ham.mul(oneMinus(smoothstep(900, 6000, d).mul(0.2)));
+  const f: any = Fn(() => {
+    const f: any = float(0).toVar();
+    If(A.stil.lessThan(0.5), () => {
+      const ham = oneMinus(exp(d.mul(A.sisYogun).mul(yuk).negate())); f.assign(ham.mul(oneMinus(smoothstep(900, 6000, d).mul(0.2))));
+    }).Else(() => {
+      // Üst kotu belli katman: yoğunluk kot boyunca 1'den 0'a yumuşak iner, ışın boyunca ortalaması kapalı biçimde alınır
+      const K = A.katman, a = clamp(cameraPosition.y.sub(K.y).div(K.z), -40, 40).toVar(), b = clamp(positionWorld.y.sub(K.y).div(K.z), -40, 40).toVar(), L = (q: any) => log(exp(q).add(1)), fark = b.sub(a);
+      const pay = select(abs(fark).lessThan(0.02), exp(a).add(1).reciprocal(), oneMinus((L(b) as any).sub(L(a)).div(fark)));
+      const es = texture(ortakGurultu(), positionWorld.xz.div(170).sub(vec2(A.zaman.mul(0.055), A.zaman.mul(0.02)))).level(float(1)).r;
+      const kal = d.mul(A.sisYogun.mul(yuk).mul(mix(float(1), es.mul(1.5).add(0.25), A.esinti)).add(K.x.mul(pay as any)));
+      f.assign(oneMinus(exp(kal.negate())).mul(oneMinus(smoothstep(900, 6000, d).mul(K.w))));
+    });
+    return f;
+  })();
   const uf = gokRengi(normalize(vec3(yon.x, max(yon.y, 0.012), yon.z)), false);
   const renk = mix(A.sisMavi, uf, smoothstep(0.12, 0.85, f));
   return fog(renk, f);
 };
-void Fn; void float;

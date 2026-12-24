@@ -49,16 +49,18 @@ export class SahneOynatici {
     this.o.arayuz.siyahBant(true); if (ad === 'gizli' && !this.foto) { this.foto = foto(); this.o.S.sahne.add(this.foto); } if (this.foto) this.foto.visible = false;
     if (ad !== 'acilis') { const d = this.o.gorsel; this.yon = d.hareketYonu; this.vardi.set(d.x + Math.sin(this.yon) * d.hiz * d.hiz / 15, 0, d.z - Math.cos(this.yon) * d.hiz * d.hiz / 15); this.vardi.y = yukseklik(this.vardi.x, this.vardi.z); }
   }
+  /** Altyazı yalnız kendi adımında durur; sahne bitse de geçilse de silinir */
+  private sus() { this.o.arayuz.altyazi('ece', ''); }
   dur() {
-    this.tut = false; this.isik.siddet = 0;
+    this.tut = false; this.isik.siddet = 0; this.sus();
     if (!this.etkin && !this.s) return; this.etkin = false; this.s = null; const o = this.o; o.deniz.grup.visible = true; { const gv = o.deniz.grup.getObjectByName('govde'); if (gv) gv.visible = true; } o.deniz.sahnePozu('surus', 0); o.kemal.grup.visible = false; if (this.foto) this.foto.visible = false;
     istasyonSonen.value = 0;
     if (o.ece.grup.parent !== o.tel.eceYeri) { o.tel.eceYeri.add(o.ece.grup); o.ece.grup.position.set(0, 0, 0); o.ece.grup.rotation.set(0, 0, 0); } o.ece.grup.visible = true; o.ece.poz('ayakta', 0); o.arayuz.siyahBant(false); o.arayuz.karartma(0);
   }
-  atla() { if (!this.etkin) return; const f = this.bitince, son = this.s!.ad !== 'acilis'; if (son) { this.etkin = false; this.tut = true; } else this.dur(); f?.(); }
+  atla() { if (!this.etkin) return; this.sus(); const f = this.bitince, son = this.s!.ad !== 'acilis'; if (son) { this.etkin = false; this.tut = true; } else this.dur(); f?.(); }
   guncelle(dt: number, k: Kare) {
-    const S = this.s!, o = this.o; this.t += dt; const a = adimBul(S, this.t); if (!a) { const f = this.bitince; if (S.ad === 'acilis') this.dur(); else { this.etkin = false; this.tut = true; } f?.(); return; }
-    const yeni = a !== this.onceki, f = this.t - a.t; if (yeni) { this.onceki = a; if (a.altyazi) o.arayuz.altyazi(a.altyazi.kim, a.altyazi.metin); if (a.is?.includes('fotoCevir')) this.donH = 1; if (a.is?.includes('telefonTitre')) o.ses.arayuz('mesaj'); }
+    const S = this.s!, o = this.o; this.t += dt; const a = adimBul(S, this.t); if (!a) { this.sus(); const f = this.bitince; if (S.ad === 'acilis') this.dur(); else { this.etkin = false; this.tut = true; } f?.(); return; }
+    const yeni = a !== this.onceki, f = this.t - a.t; if (yeni) { this.onceki = a; if (a.altyazi) o.arayuz.altyazi(a.altyazi.kim, a.altyazi.metin); else this.sus(); if (a.is?.includes('fotoCevir')) this.donH = 1; if (a.is?.includes('telefonTitre')) o.ses.arayuz('mesaj'); }
     if (a.kamera !== this.kamAd) { this.kamAd = a.kamera; this.kamT = 0; this.kes = true; } this.kamT += dt;
     { const gv = o.deniz.grup.getObjectByName('govde'), kz = a.kamera === 'gizliKizak' || a.kamera === 'gizliFoto'; o.deniz.grup.visible = a.deniz !== null || kz; if (gv) gv.visible = a.deniz !== null; } if (a.deniz) o.deniz.sahnePozu(a.deniz, this.t); o.ece.grup.visible = a.ece !== null; o.kemal.grup.visible = a.kemal !== null; if (a.ece) o.ece.poz(a.ece, this.t);
     if (S.ad === 'acilis') this.acilis(a, f, dt, k); else this.son(S.ad, a, f, k);

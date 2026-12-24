@@ -40,25 +40,28 @@ export function varsayilanAyarlar(): Ayarlar {
 const ONEK = 'son-teleferik:1:';
 /** Saklama kapalıysa bile oturum boyunca değerler burada yaşar. */
 const bellek = new Map<string, string>();
-function al(ad: string): unknown {
+export function kayitOku(ad: string): unknown {
   let h: string | null | undefined = bellek.get(ad);
   if (h === undefined) { try { h = localStorage.getItem(ONEK + ad); } catch { h = null; } }
   if (!h) return null;
   try { return JSON.parse(h); } catch { return null; }
 }
-function yaz(ad: string, v: unknown) {
+export function kayitYaz(ad: string, v: unknown) {
   const h = JSON.stringify(v);
   bellek.set(ad, h);
   try { localStorage.setItem(ONEK + ad, h); } catch { /* gizli kip veya dolu kota: bellekteki kopya yeter */ }
 }
 
-const nesne = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' ? (v as Record<string, unknown>) : {});
+/** Dizi de boş sayılır: dizide saklanan adlı alanlar JSON'a yazılırken kaybolur. */
+export const nesne = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
+/** Sonlu ve eksi olmayan sayı; değilse y */
+export const sayi = (v: unknown, y: number) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : y);
 const oran = (v: unknown, y: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : y);
 const evet = (v: unknown, y: boolean) => (typeof v === 'boolean' ? v : y);
 
 /** Eksik veya bozuk alanlar varsayılana döner. */
 export function ayarlariOku(): Ayarlar {
-  const v = varsayilanAyarlar(), k = nesne(al('ayar')), s = nesne(k.ses), t = nesne(k.tuslar);
+  const v = varsayilanAyarlar(), k = nesne(kayitOku('ayar')), s = nesne(k.ses), t = nesne(k.tuslar);
   for (const e of Object.keys(v.tuslar) as Eylem[]) {
     const l = t[e];
     if (Array.isArray(l) && l.length && l.every((x) => typeof x === 'string')) v.tuslar[e] = l as string[];
@@ -71,17 +74,18 @@ export function ayarlariOku(): Ayarlar {
     tuslar: v.tuslar,
   };
 }
-export const ayarlariYaz = (a: Ayarlar) => yaz('ayar', a);
+export const ayarlariYaz = (a: Ayarlar) => kayitYaz('ayar', a);
 
 export function rekorOku(mod: Mod): Rekor | null {
-  const r = nesne(nesne(al('rekor'))[mod]);
-  return typeof r.sure === 'number' && r.sure > 0 ? { sure: r.sure, puan: typeof r.puan === 'number' ? r.puan : 0, temiz: r.temiz === true } : null;
+  const r = nesne(nesne(kayitOku('rekor'))[mod]);
+  const sure = sayi(r.sure, 0);
+  return sure > 0 ? { sure, puan: typeof r.puan === 'number' && Number.isFinite(r.puan) ? r.puan : 0, temiz: r.temiz === true } : null;
 }
 /** Koşuyu işler; yeni en iyi süre ise true döner. */
 export function rekorYaz(mod: Mod, k: { sure: number; puan: number; kaza: number; kazandi: boolean }): boolean {
-  const e = rekorOku(mod), yeni = !e || k.sure < e.sure, hepsi = nesne(al('rekor')) as Rekorlar;
+  const e = rekorOku(mod), yeni = !e || k.sure < e.sure, hepsi = nesne(kayitOku('rekor')) as Rekorlar;
   hepsi[mod] = { sure: e ? Math.min(e.sure, k.sure) : k.sure, puan: Math.max(e?.puan ?? 0, k.puan), temiz: (e?.temiz ?? false) || (k.kaza === 0 && k.kazandi) };
-  yaz('rekor', hepsi);
+  kayitYaz('rekor', hepsi);
   return yeni;
 }
 /** Gizli son: dört bölüm de (ayrı ayrı ya da Tam İniş'te) kazasız ve kabinden önce bitirildi. */

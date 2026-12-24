@@ -1,0 +1,116 @@
+/*
+ * Sürüş göstergesinin kızağa yakın bölümü. Kızağın ekrandaki boyu ekran yüksekliğine bağlı: yerler --vh, yazılar --u ile ölçülür.
+ * Kabin oku ekranın içinde bir dikdörtgen üzerinde gezer; zincir ve yazılar onun içinde, turbo yayı altında kalır.
+ */
+.st-hudek { --vh: 1vh; --yer-x: calc(50% + var(--vh) * 21.5); --yer-y: 63%; --bakir: color-mix(in oklab, var(--hardal) 45%, var(--kizil)); position: absolute; inset: 0; pointer-events: none; }
+.st-hudek :is(.st-soz, .st-zn-yazi, .st-zn-carpan, .st-jt, .st-seri, .st-hy, .st-ucan) { -webkit-text-stroke: clamp(2.5px, .13em, var(--u) * .22) rgb(13 22 44 / .78); paint-order: stroke fill; white-space: nowrap; font-weight: 700; line-height: 1; }
+
+/* Yalnız transform ile açılan dilim */
+.st-don, .st-ters { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; will-change: transform; }
+.st-kes { position: absolute; overflow: hidden; }
+
+/* Turbo yayı: merkezi kızakta */
+.st-tb { --r: calc(var(--vh) * 28); --renk: var(--kar); position: absolute; left: 50%; bottom: calc(var(--u) * 7.8 + var(--r)); width: 0; height: 0; z-index: 1; opacity: 0; visibility: hidden; transition: opacity .16s, visibility 0s .16s; }
+.st-tb:is([data-hal=sarj], [data-hal=turbo]) { opacity: 1; visibility: visible; transition: opacity .08s; }
+.st.kazada :is(.st-tb, .st-sozler, .st-seri) { visibility: hidden; } /* opacity'yi süren canlandırma ezer */
+.st-tb svg { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: visible; }
+.st-tb[data-k="1"] { --renk: color-mix(in oklab, var(--turkuaz) 45%, var(--gri)); }
+.st-tb[data-k="2"] { --renk: var(--hardal); }
+.st-tb[data-k="3"] { --renk: var(--kizil); }
+.st-tb-ic { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 var(--r); }
+.st-tb .taban { fill: rgb(13 22 44 / .6); stroke: rgb(13 22 44 / .6); stroke-width: calc(var(--u) * .4); stroke-linejoin: round; }
+.st-tb .yuva { fill: rgb(244 247 251 / .2); }
+.st-tb-akan { fill: var(--kar); }
+.st-tb[data-hal=turbo] .st-tb-akan { fill: var(--renk); }
+.st-tb-yan { position: absolute; left: 0; top: 0; }
+.st-tb-yan.sol { transform: scaleX(-1); }
+.st-tb .st-kes { left: calc(var(--r) * -.64); width: calc(var(--r) * .64); top: calc(var(--r) * .72); height: calc(var(--r) * .28 + var(--u)); }
+.st-tb .st-ters { left: 100%; top: calc(var(--r) * -.72); }
+.st-tb-uc { position: absolute; left: calc(var(--u) * -.19); top: calc(var(--r) - var(--u) * .85); width: calc(var(--u) * .38); height: calc(var(--u) * 1.7); border-radius: 9em; background: var(--kar); box-shadow: 0 0 0 calc(var(--u) * .15) rgb(13 22 44 / .85); }
+.st-tb .dolu { fill: var(--renk); opacity: 0; }
+.st-tb[data-hal=sarj]:is([data-k="1"], [data-k="2"], [data-k="3"]) .k1, .st-tb[data-hal=sarj]:is([data-k="2"], [data-k="3"]) .k2, .st-tb[data-hal=sarj][data-k="3"] .k3 { opacity: 1; }
+.st-tb :is(.st-tb-nabiz, .st-tb-cakma) { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; fill: var(--kar); opacity: 0; }
+.st-tb[data-hal=sarj][data-k="3"] .st-tb-nabiz { animation: st-tb-nabiz .4s ease-in-out infinite alternate; }
+@keyframes st-tb-nabiz { from { opacity: 0; } to { opacity: .22; } }
+
+/* Zincir. Çember ve güçlü yazılar zaten iri: büyük yazıda da --d'de kalır */
+.st-zn { --h: calc(var(--d) * 2.3); --buyume: .045; position: absolute; left: var(--yer-x); top: calc(var(--yer-y) - var(--h)); width: max-content; display: flex; align-items: center; gap: calc(var(--u) * .75); visibility: hidden; opacity: 0; scale: calc(1 + var(--c, 0) * var(--buyume)); transform-origin: var(--h) 50%; }
+.st-zn.acik { visibility: visible; opacity: 1; }
+.st-zn-halka { position: relative; width: calc(var(--h) * 2); height: calc(var(--h) * 2); flex: none; }
+.st-zn-zemin { position: absolute; inset: 0; width: 100%; height: 100%; fill: rgb(13 22 44 / .62); }
+.st-zn-zemin .iz { fill: none; stroke: rgb(244 247 251 / .22); stroke-width: 10; }
+.st-zn-yari { position: absolute; left: 50%; top: 50%; }
+.st-zn-yari.sol { transform: rotate(180deg); }
+.st-zn .st-kes { left: 0; top: calc(var(--h) * -1); width: var(--h); height: calc(var(--h) * 2); }
+.st-zn .st-ters { top: 50%; }
+.st-zn .st-ters svg { position: absolute; left: 0; top: calc(var(--h) * -1); width: var(--h); height: calc(var(--h) * 2); }
+.st-zn-sure { fill: none; stroke: var(--hardal); stroke-width: 10; }
+.st-zn:is(.dar, .koptu) .st-zn-sure { stroke: var(--kizil); }
+.st-zn.acik.dar .st-zn-halka { animation: st-zn-nabiz .26s ease-in-out infinite alternate; }
+@keyframes st-zn-nabiz { to { transform: scale(.9); } }
+.st-zn-carpan { position: absolute; inset: 0; display: grid; place-items: center; font-size: calc(var(--d) * 1.95); color: var(--hardal); }
+.st-zn[data-c="1"] .st-zn-carpan { color: var(--kar); }
+.st-zn[data-c="3"] .st-zn-carpan { color: var(--kizil); }
+.st-zn-yazi { display: grid; gap: calc(var(--u) * .35); }
+.st-zn-puan { font-size: calc(var(--u) * 1.95); }
+.st-zn:not(.acik) .st-zn-puan { visibility: hidden; } /* uçan puan onun yerinden kalkar */
+.st-zn-adet { font-size: calc(var(--u) * 1.2); }
+.st-zn.koptu .st-zn-carpan { opacity: .4; }
+.st-ucan { position: absolute; left: 0; top: 0; font-size: calc(var(--u) * 1.95); color: var(--hardal); opacity: 0; }
+
+/* Puan yazıları. En güçlüsü ana düğmenin biletidir: puan koçanda yazar */
+.st-sozler { position: absolute; left: var(--yer-x); right: var(--kenar-x); bottom: calc(100% - var(--yer-y) + var(--d) * 3.3); display: grid; justify-items: start; align-items: end; }
+.st-soz { grid-area: 1 / 1; position: relative; display: flex; align-items: baseline; gap: .32em; width: max-content; font-size: calc(var(--u) * 1.65); opacity: 0; transform-origin: 0 100%; padding: .12em 0; }
+.st-soz b { color: var(--hardal); }
+.st-soz b:empty { display: none; }
+.st-soz[data-sv="2"] { font-size: calc(var(--d) * 2.1); }
+.st-soz[data-sv="3"] { font-size: calc(var(--d) * 2.4); gap: 0; padding: .3em .62em .34em .7em; rotate: -3deg; isolation: isolate; color: var(--gece); text-shadow: none; -webkit-text-stroke: 0; filter: drop-shadow(0 0 .05em var(--gece)) drop-shadow(0 .08em .2em rgb(13 22 44 / .55)); }
+.st-soz[data-sv="3"]::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--hardal); border-radius: .14em; mask: radial-gradient(circle .26em at 0 50%, #0000 97%, #000) 0 0 / 51% 100% no-repeat, radial-gradient(circle .26em at 100% 50%, #0000 97%, #000) 100% 0 / 51% 100% no-repeat; }
+.st-soz[data-sv="3"] b { color: inherit; margin-left: .38em; padding-left: .38em; border-left: .1em dashed rgb(13 22 44 / .55); }
+
+/* Jeton: köşedeki toplam, kızağın yanındaki bu dizide alınan */
+.st-jt, .st-seri { position: absolute; display: flex; align-items: center; gap: .34em; }
+.st-jt { left: var(--kenar-x); top: calc(var(--kenar-y) + var(--u) * 3); font-size: calc(var(--u) * 1.6); transform-origin: 0 50%; }
+.st-jt-ikon { width: 1.2em; height: 1.2em; overflow: visible; fill: var(--bakir); stroke: var(--gece); stroke-width: 1.8; stroke-linejoin: round; }
+.st-jt-ikon .ic { fill: none; stroke-width: 1; opacity: .5; }
+.st-jt-ikon path { fill: var(--gece); stroke-width: 1.4; }
+.st-seri { right: calc(50% + var(--vh) * 21.5); top: calc(var(--yer-y) - var(--u) * .95); font-size: calc(var(--u) * 1.9); opacity: 0; transform-origin: 100% 50%; }
+
+/* Hayalet: kabin farkının altında */
+.st-hy { position: absolute; left: 0; right: 0; width: max-content; margin: 0 auto; top: calc(var(--kenar-y) + var(--u) * 3.3); display: flex; align-items: center; gap: .32em; font-size: calc(var(--u) * 1.4); color: var(--gri); }
+.st-surus:has(.st-ogren:not([hidden])) .st-hy { visibility: hidden; } /* öğretici balon aynı şeritte durur */
+.st-hy.onde { color: var(--hardal); }
+.st-hy-simge { width: 1.7em; height: 1.32em; overflow: visible; fill: var(--gri); stroke: var(--gece); stroke-width: 2.4; paint-order: stroke; stroke-linejoin: round; filter: drop-shadow(0 0 .1em rgb(13 22 44 / .8)); }
+.st-hy-simge .kizak { fill: none; stroke: var(--gri); stroke-width: 2.2; stroke-linecap: round; }
+
+/* Son düzlük: kabinle fark azken üstteki gösterge büyür */
+.st-hud .st-fark { transform-origin: 50% 0; transition: transform .2s; }
+.st-hud:has(.st-hudek.son) .st-fark { transform: translateX(-50%) scale(1.35); }
+
+/* Yüksek kontrast: hale yerine dolu zemin */
+.st.kontrast .st-hudek :is(.st-soz, .st-zn, .st-jt, .st-seri, .st-hy, .st-ucan) { background: #0a1122; box-shadow: 0 0 0 calc(var(--u) * .4) #0a1122; border-radius: 1px; }
+.st.kontrast .st-hudek :is(.st-soz, .st-zn-yazi, .st-zn-carpan, .st-jt, .st-seri, .st-hy, .st-ucan) { text-shadow: none; -webkit-text-stroke: 0; }
+.st.kontrast .st-soz[data-sv="3"] { background: none; box-shadow: none; }
+.st.kontrast .st-tb .taban { fill: #0a1122; stroke: #0a1122; stroke-width: calc(var(--u) * .9); }
+
+.st.dokunmatik .st-jt { top: calc(var(--kenar-y) + var(--u) * 5.2); }
+/* Telefon, yatay: yay mesaj balonunun üstünde kalacak kadar kızağa yanaşır */
+@media (max-height: 480px) {
+  .st-hudek { --yer-y: 69%; }
+  .st-tb { bottom: calc(var(--u) * 8.8 + var(--r)); }
+  .st-zn { --buyume: .012; }
+  .st-seri { top: calc(var(--yer-y) - var(--u) * 3); }
+  .st.kazada .st-zn { translate: calc(var(--u) * 3.8) 0; }
+}
+/* Dikey: kızağın yanında yer yok. Zincir ve yazılar başının üstüne, hayalet farkı sol sütuna geçer */
+@media (max-aspect-ratio: 1/1) {
+  .st-hudek { --yer-y: calc(var(--kenar-y) + var(--u) * 13.8 + var(--d) * 7.8); }
+  .st-tb { bottom: calc(var(--u) * 8.1 + var(--r)); }
+  .st-zn { --buyume: .02; left: 0; right: 0; margin: 0 auto; transform-origin: 50% 50%; }
+  .st-sozler { left: var(--kenar-x); justify-items: center; }
+  .st-soz { transform-origin: 50% 100%; }
+  .st-hy { left: var(--kenar-x); right: auto; margin: 0; top: calc(var(--kenar-y) + var(--u) * 5.3); transform-origin: 0 50%; }
+  .st.dokunmatik .st-hy { top: calc(var(--kenar-y) + var(--u) * 9.5); }
+  .st-seri { display: none; }
+  .st-surus:has(.st-ogren:not([hidden])) .st-sozler { visibility: hidden; }
+}

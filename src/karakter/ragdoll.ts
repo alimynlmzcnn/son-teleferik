@@ -5,14 +5,14 @@ import { yukseklik } from '../track/arazi';
 import type { Iskelet, Yan } from './iskelet';
 
 export const rapierHazir = () => RAPIER.init();
-const G = 48, H = 0.75; // yerel yükseklik alanı: hücre sayısı ve boyu
+const G = 48, H = 0.75, IKI = [0, 1] as const; // yerel yükseklik alanı: hücre sayısı ve boyu
 interface Parca { ad: string; g: RAPIER.RigidBody; p: THREE.Vector3; pp: THREE.Vector3; q: THREE.Quaternion; pq: THREE.Quaternion }
 interface Sinir { a: Parca; b: Parca; enc: number; guc: number }
 const v = new THREE.Vector3(), w = new THREE.Vector3(), q = new THREE.Quaternion(), r = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0);
 
 /** Kaza fiziği. Her kazada dünya kurulur, bitince WASM belleği geri verilir. */
 export class Ragdoll {
-  private d: RAPIER.World | null = null; private P = new Map<string, Parca>(); private S: Sinir[] = []; private alan: RAPIER.Collider | null = null; private ax = 0; private az = 0; private bir = 0;
+  private d: RAPIER.World | null = null; private P = new Map<string, Parca>(); private S: Sinir[] = []; private alan: ({ c: RAPIER.Collider; x: number; z: number } | null)[] = [null, null]; private bir = 0;
   t = 0; private adim = 1 / 90;
   get acik() { return this.d !== null; }
   konum(ad: string) { return this.P.get(ad)!.p; } donus(ad: string) { return this.P.get(ad)!.q; }
@@ -51,23 +51,25 @@ export class Ragdoll {
     const om = v.set(sx * -1, 0, sz * -1).multiplyScalar(-Math.min(3.4, 1 + hiz * 0.13) * (c ? -0.7 : 1)).add(w.set(ix, 0.5, iz).multiplyScalar(yan * 1.4)).clone(), mrk = kal.p.clone();
     for (const k of this.P.values()) if (k.ad !== 'kizak') { const dd = k.p.clone().sub(mrk).cross(om).negate(); k.g.setLinvel({ x: vx + dd.x, y: hy + dd.y, z: vz + dd.z }, true); k.g.setAngvel(om, true); }
     for (const e of engeller) { let o: RAPIER.ColliderDesc | null = null; const hh = Math.min(6, (e.ust - e.alt) / 2), my = e.alt + hh; if (e.sekil === 'daire') o = RAPIER.ColliderDesc.cylinder(hh, e.r).setTranslation(e.x, my, e.z); else if (e.sekil === 'kutu') o = RAPIER.ColliderDesc.cuboid(e.en / 2, hh, e.derinlik / 2).setTranslation(e.x, my, e.z).setRotation(q.setFromAxisAngle(Y, -e.a)); else { const L = Math.hypot(e.bx - e.ax, e.bz - e.az); o = RAPIER.ColliderDesc.cuboid(L / 2, hh, e.r).setTranslation((e.ax + e.bx) / 2, my, (e.az + e.bz) / 2).setRotation(q.setFromAxisAngle(Y, -Math.atan2(e.bz - e.az, e.bx - e.ax))); } D.createCollider(o.setFriction(0.4).setCollisionGroups(0x0001_ffff)); }
-    this.zemin(kal.p.x + (vx / (hiz || 1)) * Math.min(12, hiz), kal.p.z + (vz / (hiz || 1)) * Math.min(12, hiz));
+    const ox = (vx / (hiz || 1)) * Math.min(12, hiz), oz = (vz / (hiz || 1)) * Math.min(12, hiz);
+    this.zemin(0, kal.p.x + ox, kal.p.z + oz); this.zemin(1, kp.x + ox, kp.z + oz);
   }
-  /** Gövdenin çevresine yükseklik alanı kurar; sınıra yaklaşınca taşınır */
-  private zemin(x: number, z: number) {
-    const D = this.d!; if (this.alan) D.removeCollider(this.alan, false); this.ax = x; this.az = z; const h = new Float32Array((G + 1) * (G + 1)), L = G * H;
+  /** Gövdeye (0) ve kızağa (1) ayrı yükseklik alanı: kızak gövdeden onlarca metre ayrılır. Sınıra yaklaşınca taşınır */
+  private zemin(n: 0 | 1, x: number, z: number) {
+    const D = this.d!, eski = this.alan[n]; if (eski) D.removeCollider(eski.c, false); const h = new Float32Array((G + 1) * (G + 1)), L = G * H;
     for (let j = 0; j <= G; j++) for (let i = 0; i <= G; i++) h[j * (G + 1) + i] = yukseklik(x - L / 2 + j * H, z - L / 2 + i * H) - 0.045; // gövde kara biraz gömülür
-    this.alan = D.createCollider(RAPIER.ColliderDesc.heightfield(G, G, h, { x: L, y: 1, z: L }).setTranslation(x, 0, z).setFriction(0.6).setCollisionGroups(0x0001_ffff));
+    // her alan yalnız kendi cisimleriyle çarpışır; örtüştükleri yerde temas ikiye katlanmaz
+    this.alan[n] = { x, z, c: D.createCollider(RAPIER.ColliderDesc.heightfield(G, G, h, { x: L, y: 1, z: L }).setTranslation(x, 0, z).setFriction(0.6).setCollisionGroups(n ? 0x0001_0004 : 0x0001_0002)) };
   }
   guncelle(dt: number) {
     const D = this.d; if (!D) return; this.t += dt; this.bir = Math.min(this.bir + dt, 0.1); const h = this.adim;
     while (this.bir >= h) {
-      this.bir -= h; const kp = this.P.get('kalca')!; if (Math.max(Math.abs(kp.p.x - this.ax), Math.abs(kp.p.z - this.az)) > (G * H) / 2 - 4) this.zemin(kp.p.x, kp.p.z);
+      this.bir -= h; for (const n of IKI) { const p = this.P.get(n ? 'kizak' : 'kalca')!.p, a = this.alan[n]!; if (Math.max(Math.abs(p.x - a.x), Math.abs(p.z - a.z)) > (G * H) / 2 - 4) this.zemin(n, p.x, p.z); }
       for (const k of this.P.values()) { // kar direnci: yere yakınken hız emilir
         const t = k.g.translation(), y = t.y - yukseklik(t.x, t.z), a = k.ad === 'kizak' ? THREE.MathUtils.clamp(1 - y / 0.25, 0, 1) * 0.5 : THREE.MathUtils.clamp(1 - (y - 0.05) / 0.3, 0, 1) * (this.t > 1.6 ? 3.2 : 1.35); k.g.setLinearDamping(0.05 + a); k.g.setAngularDamping((k.ad === 'kizak' ? 0.5 : 1.6) + a * 1.6);
       }
       for (const s of this.S) if (s.guc > 0) { // küresel eklemler için yumuşak sınır
-        q.copy(s.a.g.rotation() as any).invert(); r.copy(s.b.g.rotation() as any).premultiply(q); if (r.w < 0) r.set(-r.x, -r.y, -r.z, -r.w); const a = 2 * Math.acos(Math.min(1, r.w)), f = a > s.enc ? (a - s.enc) * s.guc + 0.02 * s.guc : 0; if (f > 0) { v.set(r.x, r.y, r.z).normalize().applyQuaternion(q.copy(s.a.g.rotation() as any)).multiplyScalar(Math.min(f, s.guc) * h); s.a.g.applyTorqueImpulse(v, true); s.b.g.applyTorqueImpulse(v.negate(), true); }
+        const ad = s.a.g.rotation() as any; q.copy(ad).invert(); r.copy(s.b.g.rotation() as any).premultiply(q); if (r.w < 0) r.set(-r.x, -r.y, -r.z, -r.w); const a = 2 * Math.acos(Math.min(1, r.w)), f = a > s.enc ? (a - s.enc) * s.guc + 0.02 * s.guc : 0; if (f > 0) { v.set(r.x, r.y, r.z).normalize().applyQuaternion(q.copy(ad)).multiplyScalar(Math.min(f, s.guc) * h); s.a.g.applyTorqueImpulse(v, true); s.b.g.applyTorqueImpulse(v.negate(), true); }
       }
       for (const k of this.P.values()) { k.pp.copy(k.g.translation() as any); k.pq.copy(k.g.rotation() as any); }
       D.step();
@@ -76,5 +78,5 @@ export class Ragdoll {
   }
   /** Adımlar arası yumuşatılmış konum/dönüş */
   oku(ad: string, p: THREE.Vector3 | null, o: THREE.Quaternion | null) { const k = this.P.get(ad)!, f = this.bir / this.adim; if (p) p.lerpVectors(k.pp, k.p, f); if (o) o.copy(k.pq).slerp(k.q, f); }
-  bitir() { this.d?.free(); this.d = null; this.alan = null; this.P.clear(); this.S.length = 0; }
+  bitir() { this.d?.free(); this.d = null; this.alan = [null, null]; this.P.clear(); this.S.length = 0; }
 }

@@ -1,9 +1,12 @@
 import type * as THREE from 'three/webgpu';
+import type { HayaletKare, KomboDurum, PuanOlay, Secim } from './ilerleme';
 import type { KabinDurum, Engel, KizakDurum, Olay, Yuzey } from './types';
 
 export type Kalite = 'dusuk' | 'orta' | 'yuksek' | 'sinematik';
 /** Her karede bütün sistemlere verilen salt okunur bilgi. Nesne yeniden kullanılır; saklamayın. */
 export interface Kare {
+  /** Bu koşunun bitiş metresi */
+  bitis?: number;
   dt: number; // gerçek kare süresi (sn), en çok 0,1
   zaman: number; // sahne saati (sn)
   bolumSaati: number; // yarış saati (sn)
@@ -13,6 +16,7 @@ export interface Kare {
   gece: number; // 0 gündüz .. 1 mavi saat; pencereler ve lambalar bununla yanar
   olaylar: readonly Olay[]; // yalnız bu karede oluşanlar
   duraklatildi: boolean;
+  kombo?: KomboDurum;
 }
 export interface Sistem {
   grup: THREE.Object3D;
@@ -30,7 +34,11 @@ export interface DenizSistemi extends Sistem {
   /** Ara sahne pozu */
   sahnePozu(ad: 'surus' | 'kos' | 'ayakta' | 'kizakTut' | 'sevin' | 'yorgun', t: number): void;
   kizak: THREE.Object3D;
+  /** Atölye seçimi; anında, yeni gölgelendirici derlemeden */
+  stil(s: Secim): void;
 }
+/** src/karakter/hayalet.ts */
+export interface HayaletSistemi { grup: THREE.Object3D; /** null gizler */ goster(k: HayaletKare | null, dt: number, zaman: number): void }
 export interface YanKarakter { grup: THREE.Object3D; poz(ad: 'ayakta' | 'otur' | 'elSalla' | 'uyu' | 'telefon' | 'yuru', t: number): void }
 /** src/audio/index.ts */
 export interface SesSistemi {
@@ -41,5 +49,9 @@ export interface SesSistemi {
   sonSahne(gizli: boolean): void;
   ayar(a: { genel: number; muzik: number; efekt: number }): void;
   sustur(sus: boolean): void;
+  /** Kombo ve puan sesleri; sürüş olayları (jeton, sarj, turbo, numara) guncelle ile Kare.olaylar'dan gelir */
+  puan(o: PuanOlay): void;
+  /** Sonuç ve atölye anları. v: madalya 1..4, seviye numarası ya da sıra */
+  odul(ad: 'madalya' | 'gorev' | 'seviye' | 'jetonSay' | 'satinal' | 'olmaz' | 'tak', v?: number): void;
 }
 export type { Yuzey };

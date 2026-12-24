@@ -1,0 +1,11 @@
+# X sag, Y on, Z yukari; baslangic bas kemigi. Kafa: merkez (0,-0.011,0.108), goz bandi z 0.055-0.09
+N=48
+def et(a,hz,rz,cz)=asin(max(-0.95,min(0.95,(hz-cz)/rz)))
+def el(a,u,hz,rz,cz)=et(a,hz,rz,cz)+(1.53-et(a,hz,rz,cz))*u
+def p(a,e,rx,ry,rz,cz)=(rx*cos(e)*sin(a), -0.011+ry*cos(e)*cos(a), cz+rz*sin(e))
+def q(a)=(0.096*sin(a), -0.011+0.117*cos(a), 0.142+0.014*cos(a))
+buz_halka=sheet([[(q(j*2*pi/N)[0]*s, -0.011+(q(j*2*pi/N)[1]+0.011)*s, q(j*2*pi/N)[2]+d) for j in range(N)] for (d,s) in [(-0.011,1.0),(-0.004,1.045),(0.004,1.045),(0.011,1.0)]],t=0.005,closed=true) | mat("buz",color=(0.55,0.82,1.0)) | flat()
+def h6(r)=[(r*cos(k*pi/3), r*0.7*sin(k*pi/3)) for k in range(6)]
+def kr(r,h)=loft([(-0.012,h6(r*0.7)),(h*0.55,h6(r)),(h,h6(0.0012))])
+def yr(r,h,a)=kr(r,h) | rot(-13,0,0) | rot(0,0,-a) | move(q(a*pi/180)[0],q(a*pi/180)[1],q(a*pi/180)[2])
+buz_uc=union([yr(0.019,0.092,0),yr(0.011,0.044,22),yr(0.011,0.044,-22),yr(0.016,0.068,45),yr(0.016,0.068,-45),yr(0.010,0.038,68),yr(0.010,0.038,-68),yr(0.015,0.058,92),yr(0.015,0.058,-92),yr(0.010,0.034,115),yr(0.010,0.034,-115),yr(0.014,0.052,138),yr(0.014,0.052,-138),yr(0.010,0.034,160),yr(0.010,0.034,-160),yr(0.015,0.060,180)]) | mat("buz",color=(0.55,0.82,1.0)) | flat()

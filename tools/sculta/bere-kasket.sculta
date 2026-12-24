@@ -1,0 +1,15 @@
+# X sag, Y on, Z yukari; baslangic bas kemigi. Kafa: merkez (0,-0.011,0.108), goz bandi z 0.055-0.09
+N=48
+def et(a,hz,rz,cz)=asin(max(-0.95,min(0.95,(hz-cz)/rz)))
+def el(a,u,hz,rz,cz)=et(a,hz,rz,cz)+(1.53-et(a,hz,rz,cz))*u
+def p(a,e,rx,ry,rz,cz)=(rx*cos(e)*sin(a), -0.011+ry*cos(e)*cos(a), cz+rz*sin(e))
+def hz(a)=0.074+0.030*cos(a)
+def yay(a)=max(0,cos(a))
+def tp(j,e,s,dz,dy)=(0.106*s*cos(e)*sin((j*2*pi/N)), -0.011+0.120*s*cos(e)*cos((j*2*pi/N))+dy, 0.108+dz+0.108*sin(e))
+def e0(j)=asin((hz((j*2*pi/N))-0.108)/0.108)
+bez_govde=sheet([[tp(j,e0(j),1.0,0,0) for j in range(N)],[tp(j,e0(j)*0.4+0.10,1.075+0.02*yay((j*2*pi/N)),0.004,0.008*yay((j*2*pi/N))) for j in range(N)],[tp(j,0.48,1.13,0.008,0.016) for j in range(N)],[tp(j,0.80,1.12,0.004,0.020) for j in range(N)],[tp(j,1.08,1.08,-0.002,0.020) for j in range(N)],[tp(j,1.33,1.04,-0.004,0.016) for j in range(N)],[tp(j,1.54,1.0,-0.004,0.012) for j in range(N)]],t=0.004,closed=true) | mat("tuvit",color=(0.085,0.095,0.06)) | smooth(50)
+bez_bant=sheet([[p((j*2*pi/N),e0(j)+d,0.108,0.122,0.108,0.108) for j in range(N)] for d in [0.0,0.075,0.15]],t=0.003,closed=true) | mat("koyu",color=(0.04,0.045,0.03)) | smooth(50)
+def sp(k,v)=((0.092+0.008*v)*sin(-1.05+k*2.1/12), 0.087*cos(-1.05+k*2.1/12)+0.072*v*cos((-1.05+k*2.1/12)*1.35)+0.014, 0.104-0.006*v-0.014*(1-cos(-1.05+k*2.1/12)))
+bez_siper=sheet([[sp(k,v) for k in range(13)] for v in [0.0,0.2,0.45,0.7,0.9,1.0]],t=0.006) | mat("tuvit",color=(0.085,0.095,0.06)) | smooth(50)
+deri_dikis=tube([(sp(k,0.86)[0],sp(k,0.86)[1],sp(k,0.86)[2]+0.004) for k in range(13)],r=0.0012) | mat("dikis",color=(0.3,0.26,0.16))
+bez_dugme=sphere(0.012,segs=14,rings=8,at=(0,0.001,0.213)) | scale(1,1,1) | mat("koyu",color=(0.04,0.045,0.03)) | smooth(60)

@@ -1,5 +1,6 @@
 import type { SesSistemi } from '../contracts/sahne';
 import { Motor } from './motor';
+import { odulCal, puanCal } from './oduller';
 import type { Banka } from './muzik';
 import { SR, TARIF, type Ham } from './sentez';
 
@@ -40,5 +41,7 @@ export function sesKur(): SesSistemi {
     sonSahne(gizli) { sahne = motor ? null : gizli; motor?.sonSahne(gizli); },
     ayar(a) { ayarlar = { ...a }; motor?.ayar(ayarlar); if (!sus) motor?.sustur(false); },
     sustur(s) { sus = s; motor?.sustur(s); },
+    puan(o) { if (motor) puanCal(motor, o); },
+    odul(ad, v) { if (motor) odulCal(motor, ad, v); },
   };
 }

@@ -1,11 +1,13 @@
 import * as THREE from 'three/webgpu';
 import { HUCRE, PARCA, parcaKoy, PN } from '../track/arazi';
-import { izdusum, yolda } from '../track/parkur';
+import { BOLUMLER, izdusum, yolda } from '../track/parkur';
 import { karMalzemesi } from './kar';
 import IsParcacigi from './arazi.worker?worker';
 
 const KARO = 64, BUYUK = 256, ADIM = [0.5, 1, 2, 4, 8, 16];
-interface Karo { boy: number; i: number; j: number; yolUzak: number; ag: (THREE.Mesh | undefined)[]; istenen: number; bekleyen: number; gorunen: number }
+/** Bölüm başlarının yeri: R ile oraya dönülünce arazi ilk karede tam olmalı */
+const BASLAR = BOLUMLER.map((b) => yolda(b.s0));
+interface Karo { /** Bellekte tutulan düzeyler (bit) */ tut: number; boy: number; i: number; j: number; yolUzak: number; ag: (THREE.Mesh | undefined)[]; istenen: number; bekleyen: number; gorunen: number }
 /** Kamera çevresinde uzaklığa göre ayrıntısı değişen arazi. Üretim iş parçacıklarında yapılır. */
 export class AraziCizim {
   grup = new THREE.Group();
@@ -15,7 +17,7 @@ export class AraziCizim {
   private dizin = new Map<number, THREE.BufferAttribute>();
   private is: { w: Worker; dolu: number }[] = [];
   private kuyruk: { k: Karo; a: number; onc: number }[] = [];
-  private kirli = false; private no = 0; private sonX = 1e9; private sonZ = 1e9;
+  private kirli = false; private bekle = 0; private no = 0; private sonX = 1e9; private sonZ = 1e9;
   constructor() {
     this.grup.name = 'arazi';
     for (const b of [KARO, BUYUK]) for (const ad of ADIM) { const n = b / ad + 1; if (n < 140 && !this.dizin.has(n)) this.dizin.set(n, this.dizinYap(n)); }
@@ -40,7 +42,7 @@ export class AraziCizim {
   }
   private iste(boy: number, i: number, j: number, d: number): Karo {
     const ad = boy + ',' + i + ',' + j; let k = this.karolar.get(ad);
-    if (!k) { const p = izdusum((i + 0.5) * boy, (j + 0.5) * boy); k = { boy, i, j, yolUzak: p.uzaklik - yolda(p.s).en / 2 - boy * 0.7, ag: [], istenen: 5, bekleyen: 0, gorunen: -1 }; this.karolar.set(ad, k); }
+    if (!k) { const p = izdusum((i + 0.5) * boy, (j + 0.5) * boy); k = { tut: 0, boy, i, j, yolUzak: p.uzaklik - yolda(p.s).en / 2 - boy * 0.7, ag: [], istenen: 5, bekleyen: 0, gorunen: -1 }; this.karolar.set(ad, k); }
     const l = this.duzey(k, d); k.istenen = l; this.gor.add(ad);
     if (!k.ag[l] && !(k.bekleyen & (1 << l))) this.kuyruk.push({ k, a: l, onc: d });
     return k;
@@ -48,8 +50,10 @@ export class AraziCizim {
   private gor = new Set<string>();
   /** Her karede çağrılır; yalnız kamera 8 m ilerleyince karoları yeniden değerlendirir */
   guncelle(x: number, z: number, zorla = false) {
-    if (!zorla && !this.kirli && Math.hypot(x - this.sonX, z - this.sonZ) < 8) { this.dagit(); return; }
-    this.kirli = false;
+    // Yüklenirken her gelen parça için değil, altı karede bir (ve kuyruk bitince) yeniden değerlendirilir
+    const gelen = this.kirli && (++this.bekle >= 6 || this.hazir);
+    if (!zorla && !gelen && Math.hypot(x - this.sonX, z - this.sonZ) < 8) { this.dagit(); return; }
+    this.kirli = false; this.bekle = 0;
     this.sonX = x; this.sonZ = z; this.kuyruk.length = 0; this.gor.clear();
     const r = Math.ceil(this.gorus / BUYUK), ci = Math.floor(x / BUYUK), cj = Math.floor(z / BUYUK), o = { i: 0, j: 0, boy: BUYUK };
     for (let j = cj - r; j <= cj + r; j++) for (let i = ci - r; i <= ci + r; i++) {
@@ -64,7 +68,12 @@ export class AraziCizim {
       if (!kucukHazir) { if (d >= 330 || !buyuk) buyuk = this.iste(BUYUK, i, j, d + 60); else this.gor.add(BUYUK + ',' + i + ',' + j); }
       if (buyuk) this.goster(buyuk, !kucukHazir);
     }
-    for (const [ad, k] of this.karolar) if (!this.gor.has(ad)) { for (const a of k.ag) if (a) { this.grup.remove(a); a.geometry.dispose(); } this.karolar.delete(ad); }
+    // Kamera bölüm başındayken (yaklaşık 6 m geride durur) görünen karolar işaretlenir
+    if (BASLAR.some((p) => Math.hypot(x - p.x, z - p.z) < 14)) for (const ad of this.gor) { const k = this.karolar.get(ad)!; k.tut |= 1 << k.istenen; }
+    for (const [ad, k] of this.karolar) if (!this.gor.has(ad)) {
+      k.ag.forEach((m, a) => { if (!m) return; if (k.tut & (1 << a)) m.visible = false; else this.birak(k, a); });
+      k.gorunen = -1; if (!k.tut) this.karolar.delete(ad);
+    }
     this.kuyruk.sort((a, b) => b.onc - a.onc); this.dagit();
   }
   private dagit() {
@@ -77,7 +86,8 @@ export class AraziCizim {
     k.ag.forEach((m, a) => { if (m) m.visible = a === en; }); k.gorunen = en; if (en === k.istenen) this.temizle(k);
   }
   /** İstenen düzeyden iki basamaktan uzak ağları bırak */
-  private temizle(k: Karo) { k.ag.forEach((m, a) => { if (m && a !== k.gorunen && Math.abs(a - k.istenen) > 1) { this.grup.remove(m); m.geometry.dispose(); k.ag[a] = undefined; } }); }
+  private temizle(k: Karo) { k.ag.forEach((m, a) => { if (m && a !== k.gorunen && !(k.tut & (1 << a)) && Math.abs(a - k.istenen) > 1) this.birak(k, a); }); }
+  private birak(k: Karo, a: number) { const m = k.ag[a]!; this.grup.remove(m); m.geometry.dispose(); k.ag[a] = undefined; }
   private geldi(v: any) {
     const B = v.boy; if (v.adim === HUCRE && B === KARO) { // fizik ızgarası aynı değerleri kullanır
       const n = KARO / HUCRE + 1; for (let b = 0; b < 2; b++) for (let a = 0; a < 2; a++) { const p = new Float32Array(PN * PN); for (let y = 0; y < PN; y++) p.set(v.yuk.subarray((b * (PN - 1) + y) * n + a * (PN - 1), (b * (PN - 1) + y) * n + a * (PN - 1) + PN), y * PN); parcaKoy(v.i * (KARO / PARCA) + a, v.j * (KARO / PARCA) + b, p); }

@@ -60,7 +60,7 @@ export class Kasalar {
     const fx = Math.sin(d.hareketYonu), fz = -Math.cos(d.hareketYonu);
     for (let g = 0; g < this.o.length; g++) {
       const o = this.o[g]; if (o.vurdu || d.hiz < 3) continue; const dx = o.x - d.x, dz = o.z - d.z, il = dx * fx + dz * fz, ya = -dx * fz + dz * fx;
-      if (il > d.hiz * dt + 0.75 || il < -0.9 || Math.abs(ya) > 1.55) continue; o.vurdu = true;
+      if (il > d.hiz * dt + 0.75 || il < -0.9 || Math.abs(ya) > 1.55 || d.y - yukseklik(o.x, o.z) > 1.2) continue; o.vurdu = true;
       const yt = Math.sign(ya) || 1, sx = -fz * yt, sz = fx * yt, guc = d.hiz * (1 - Math.abs(ya) * 0.28);
       for (const c of this.c) if (c.g === g) {
         const f = c.m ? 0.35 + r() * 0.75 : 0.34 + r() * 0.42, yn = (0.12 + r() * 0.26) * guc;
@@ -79,6 +79,7 @@ export class Kasalar {
           c.p.y = y + des; v2.set(nx, 1, nz).normalize(); const vn = c.v.dot(v2);
           if (vn < 0) { c.v.addScaledVector(v2, -vn * (vn < -0.7 ? 1.32 : 1)); if (!c.m && vn < -1) { c.w.x += (r() - 0.5) * 5; c.w.z += (r() - 0.5) * 5; } }
           c.v.multiplyScalar(Math.exp(-(c.m ? 0.75 : 3.4) * h)); // portakal yuvarlanır, kasa sürtünür
+          const s0 = c.v.length(); if (s0 > 0) c.v.multiplyScalar(Math.max(0, 1 - (c.m ? 2.2 : 6) * h / s0)); // sabit sürtünme: yamaçta da durur
           v1.crossVectors(v2, c.v).divideScalar(c.m ? RP : 0.24); c.w.lerp(v1, c.m ? 0.5 : 0.12);
           const hz = c.v.length();
           if (!c.m && hz < 1.6) { v1.set(eks === 0 ? 1 : 0, eks === 1 ? 1 : 0, eks === 2 ? 1 : 0).applyQuaternion(c.q); if (v1.y < 0) v2.negate(); q1.setFromUnitVectors(v1, v2); c.q.premultiply(q1.slerp(m0, Math.exp(-9 * h))).normalize(); c.w.multiplyScalar(Math.exp(-8 * h)); }

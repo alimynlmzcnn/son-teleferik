@@ -4,6 +4,10 @@ const tr = {
   yukleme: { hazirlik: 'Yadigâr hazırlanıyor', etiket: 'Yükleniyor' },
   menu: {
     kay: 'Kay', ayarlar: 'Ayarlar', bolumler: 'Bölüm seç', rekor: 'En iyi süren', rekorYok: 'Henüz inmedin',
+    seviye: 'Seviye', jeton: 'jeton', xp: 'Seviye ilerlemesi', xpKaldi: 'XP sonra yeni seviye', gorevler: 'Görevler',
+    gunluk: 'Günün inişi', seri: 'Seri', gun: 'gün', indin: 'Bugün indin.', enIyin: 'En iyin',
+    atolye: 'Atölye', alinir: 'alabileceğin eşya var', lig: 'Lig', rozet: 'Rozetler', album: 'Albüm',
+    meydanAd: 'meydan okuyor', meydanAdsiz: 'Bir arkadaşın meydan okuyor', kabul: 'Kabul et', madalya: 'madalya', madalyaYok: 'madalya yok',
   },
   bolum: {
     zirve: { ad: 'Zirve', tanim: 'Bulutların üstünde, son ışıkla.' },
@@ -13,7 +17,7 @@ const tr = {
     tam: { ad: 'Tam İniş', tanim: 'Zirveden istasyona, hiç durmadan.' },
   },
   surus: {
-    hizBirim: 'km/sa', saniye: 'sn', onde: 'önde', geride: 'geride', basabas: 'başa baş', duraklat: 'Duraklat', kabin: 'Kabin',
+    halka: 'halka', koptu: 'zincir koptu', hizBirim: 'km/sa', saniye: 'sn', onde: 'önde', geride: 'geride', basabas: 'başa baş', duraklat: 'Duraklat', kabin: 'Kabin',
     basla: 'başla, virajda kay', yonIpucu: 'yön', kapanIpucu: 'kapan', dokunIpucu: 'Başlamak için KAY düğmesine bas', devam: 'devam', bastan: 'baştan', gec: 'geç', kay: 'KAY', kapan: 'KAPAN', puan: 'puan',
   },
   duraklat: { baslik: 'Durakladın', devam: 'Devam et', yeniden: 'Baştan başla', menu: 'Bölüm seç', ayarlar: 'Ayarlar' },
@@ -33,7 +37,7 @@ const tr = {
     klip: 'Klip kaydet', gizle: 'Arayüzü gizle', duraklat: 'Duraklat',
   },
   tus: {
-    Space: 'Boşluk', Escape: 'Esc', Enter: 'Enter', Tab: 'Sekme', Backspace: 'Geri', ShiftLeft: 'Sol Shift', ShiftRight: 'Sağ Shift',
+    Space: 'Boşluk', Escape: 'Esc', Enter: 'Enter', Tab: 'Sekme', Backspace: 'Geri sil', ShiftLeft: 'Sol Shift', ShiftRight: 'Sağ Shift',
     ControlLeft: 'Sol Ctrl', ControlRight: 'Sağ Ctrl', AltLeft: 'Sol Alt', AltRight: 'Sağ Alt', MetaLeft: 'Sol Cmd', MetaRight: 'Sağ Cmd',
     ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓',
   } as Record<string, string>,
@@ -42,7 +46,7 @@ const tr = {
     metin: 'Oyun WebGPU kullanıyor ve burada kapalı. Chrome, Edge veya Safari’nin güncel sürümüyle aç. Güncelse donanım hızlandırmanın açık olduğuna bak.',
     dugme: 'Yeniden dene',
     hataBaslik: 'Oyun açılırken bir şey koptu',
-    hataMetin: 'Sayfayı yenile. Yine olursa konsoldaki kırmızı satır nedenini söyler.',
+    hataMetin: 'Sayfayı yenile. Yine olursa tarayıcını güncelle.',
   },
   kisi: { ece: 'Ece', deniz: 'Deniz', kemal: 'Kemal Abi' },
   replik: {

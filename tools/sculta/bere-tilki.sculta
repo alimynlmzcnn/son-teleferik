@@ -1,0 +1,21 @@
+# X sag, Y on, Z yukari; baslangic bas kemigi. Kafa: merkez (0,-0.011,0.108), goz bandi z 0.055-0.09
+N=48
+def et(a,hz,rz,cz)=asin(max(-0.95,min(0.95,(hz-cz)/rz)))
+def el(a,u,hz,rz,cz)=et(a,hz,rz,cz)+(1.53-et(a,hz,rz,cz))*u
+def p(a,e,rx,ry,rz,cz)=(rx*cos(e)*sin(a), -0.011+ry*cos(e)*cos(a), cz+rz*sin(e))
+def hz(a)=0.058+0.044*cos(a)
+yun_govde=sheet([[p((j*2*pi/N),el((j*2*pi/N),i/11,hz((j*2*pi/N)),0.114,0.108),0.104,0.122,0.114,0.108) for j in range(N)] for i in range(12)],t=0.004,closed=true) | mat("turuncu",color=(0.66,0.19,0.025)) | smooth(60)
+def t(i,j)=1+0.035*sin(j*5.3+i*2.9)+0.025*sin(j*9.1-i*4.7)
+kurk_kenar=sheet([[p((j*2*pi/N),el((j*2*pi/N),u,hz((j*2*pi/N)),0.114,0.108),0.104*s*t(u*40,j),0.122*s*t(u*40,j),0.114*s*t(u*40,j),0.108) for j in range(N)] for (u,s) in [(0.0,0.98),(0.02,1.07),(0.07,1.10),(0.12,1.07),(0.15,0.99)]],t=0.005,closed=true) | mat("krem",color=(0.86,0.76,0.6)) | smooth(30)
+def kes(w,d,n=10)=[(w*cos(k*2*pi/n), d*sin(k*2*pi/n)) for k in range(n)]
+_k=loft([(0,kes(0.043,0.020)),(0.035,kes(0.033,0.014)),(0.062,kes(0.019,0.009)),(0.072,kes(0.011,0.006))])
+_u=loft([(0.070,kes(0.0125,0.007)),(0.088,kes(0.006,0.004)),(0.098,kes(0.0012,0.0012))])
+_i=loft([(0,kes(0.028,0.006)),(0.034,kes(0.020,0.005)),(0.064,kes(0.004,0.003))])
+kurk_sag=_k | scale(1.25,1.25,1.3) | rot(-6,30,-10) | move(0.052,0.0,0.190) | mat("turuncu",color=(0.66,0.19,0.025)) | smooth(50)
+kurk_sol=_k | scale(1.25,1.25,1.3) | rot(-6,-30,10) | move(-0.052,0.0,0.190) | mat("turuncu",color=(0.66,0.19,0.025)) | smooth(50)
+kurk_usag=_u | scale(1.25,1.25,1.3) | rot(-6,30,-10) | move(0.052,0.0,0.190) | mat("koyu",color=(0.045,0.02,0.012)) | smooth(50)
+kurk_usol=_u | scale(1.25,1.25,1.3) | rot(-6,-30,10) | move(-0.052,0.0,0.190) | mat("koyu",color=(0.045,0.02,0.012)) | smooth(50)
+kurk_isag=_i | move(0,0.014,0.004) | scale(1.25,1.25,1.3) | rot(-6,30,-10) | move(0.052,0.0,0.190) | mat("krem",color=(0.86,0.76,0.6)) | smooth(50)
+kurk_isol=_i | move(0,0.014,0.004) | scale(1.25,1.25,1.3) | rot(-6,-30,10) | move(-0.052,0.0,0.190) | mat("krem",color=(0.86,0.76,0.6)) | smooth(50)
+deri_burun=sphere(0.010,segs=12,rings=8,at=(0,0.114,0.126)) | mat("koyu",color=(0.02,0.012,0.01)) | smooth(60)
+deri_goz=union([sphere(0.0065,segs=10,rings=6,at=(0.031,0.104,0.146)),sphere(0.0065,segs=10,rings=6,at=(-0.031,0.104,0.146))]) | mat("koyu",color=(0.02,0.012,0.01)) | smooth(60)

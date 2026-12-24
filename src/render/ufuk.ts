@@ -41,17 +41,19 @@ export class Ufuk {
     const bm = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: true, fog: false });
     const kabart = (p: any) => { const k = p.add(vec2(A.zaman.mul(2.2), A.zaman.mul(0.7))); return texture(g, k.div(2600)).r.mul(150).add(texture(g, k.div(760)).g.mul(62)).add(texture(g, k.div(210)).r.mul(16)); };
     const pw = positionLocal.xz.add(uniform(new THREE.Vector2()).onObjectUpdate(({ object }: any, self: any) => self.value.set(object.position.x, object.position.z)));
-    const h0 = kabart(pw); bm.positionNode = positionLocal.add(vec3(0, h0, 0));
-    const q = positionWorld.xz, e = 9, hx = kabart(q.add(vec2(e, 0))).sub(kabart(q.sub(vec2(e, 0)))), hz = kabart(q.add(vec2(0, e))).sub(kabart(q.sub(vec2(0, e))));
+    const h0 = kabart(pw).mul(A.deniz.y); bm.positionNode = positionLocal.add(vec3(0, h0, 0));
+    const q = positionWorld.xz, e = 9, hx = kabart(q.add(vec2(e, 0))).sub(kabart(q.sub(vec2(e, 0)))).mul(A.deniz.y), hz = kabart(q.add(vec2(0, e))).sub(kabart(q.sub(vec2(0, e)))).mul(A.deniz.y);
     const nb = normalize(vec3(hx.negate(), 2 * e, hz.negate())), li = clamp(dot(nb, A.gunesYon).mul(1.5).add(0.28), 0, 1), V = normalize(positionWorld.sub(cameraPosition)), il = pow(max(dot(V, A.gunesYon), 0), 6);
     const kt = smoothstep(70, 175, kabart(q));
     const bsis = smoothstep(500, 4300, positionLocal.xz.length()).mul(0.86);
-    bm.colorNode = mix(mix(A.sisMavi.mul(0.85).add(A.gokUst.mul(0.35)), A.bulutRenk.mul(0.82), li.mul(kt.mul(0.75).add(0.25))).add(A.gunesUfuk.mul(il.mul(0.4).mul(kt.mul(0.7).add(0.3)))), gokRengi(normalize(vec3(V.x, 0.015, V.z)), false), bsis);
-    bm.opacityNode = this.bulutOpak.mul(oneMinus(smoothstep(2600, 4600, positionLocal.xz.length())));
+    // Gece göklerinde şehir bulutun altından vurur: varılacak yer zirveden görünür
+    const sx = ORNEK.x[TOPLAM], sz = ORNEK.z[TOPLAM], sd = q.sub(vec2(sx, sz)).length(), sIsik = vec3(1, 0.47, 0.16).mul(exp(sd.div(-520)).mul(smoothstep(0.35, 0.7, texture(g, q.div(640)).g).mul(0.8).add(0.35)).mul(oneMinus(kt.mul(0.75))).mul(A.deniz.w));
+    bm.colorNode = mix(mix(A.sisMavi.mul(0.85).add(A.gokUst.mul(0.35)), A.bulutRenk.mul(0.82), li.mul(kt.mul(0.75).add(0.25))).add(A.gunesUfuk.mul(il.mul(0.4).mul(kt.mul(0.7).add(0.3)))), gokRengi(normalize(vec3(V.x, 0.015, V.z)), false), bsis).add(sIsik);
+    bm.opacityNode = this.bulutOpak.mul(oneMinus(smoothstep(2600, 4600, positionLocal.xz.length()))).mul(mix(float(1), smoothstep(25, 190, positionWorld.sub(cameraPosition).length()), A.deniz.z));
     this.bulut = new THREE.Mesh(new THREE.PlaneGeometry(9600, 9600, 300, 300).rotateX(-Math.PI / 2), bm); this.bulut.position.y = 235; this.bulut.frustumCulled = false; this.bulut.renderOrder = -5; this.grup.add(this.bulut);
     // Ovaya yayılan şehir ışıkları
     const r = rng(88), say = 5200, sp = new THREE.SpriteNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
-    const im = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), sp as any, say), yer = new Float32Array(say * 4), x0 = ORNEK.x[TOPLAM], z0 = ORNEK.z[TOPLAM], M = new THREE.Matrix4();
+    const im = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), sp as any, say), yer = new Float32Array(say * 4), x0 = sx, z0 = sz, M = new THREE.Matrix4();
     for (let i = 0; i < say; i++) {
       const aci = (r() - 0.5) * 2.1, d = 420 + Math.pow(r(), 0.75) * 5200; let x = x0 + Math.sin(aci) * d, z = z0 - Math.cos(aci) * d;
       if (fbm(x / 700, z / 700, 2, 12) < -0.12 && r() < 0.85) { i--; continue; }
@@ -63,7 +65,7 @@ export class Ufuk {
     sp.positionNode = yr.xyz; sp.scaleNode = max(uzk.mul(0.0024), 0.9).mul(yr.w.mul(0.7).add(0.6)) as any;
     const mer = uv().sub(0.5).length(), renk = mix(vec3(1, 0.55, 0.2), vec3(0.85, 0.92, 1), smoothstep(0.78, 0.82, yr.w));
     const kirp = hash(instanceIndex).mul(30).add(A.zaman.mul(2.3)).sin().mul(0.18).add(0.85);
-    sp.colorNode = renk.mul(kirp).mul(exp(uzk.mul(-0.00022))).mul(2.4); sp.opacityNode = oneMinus(smoothstep(0.05, 0.5, mer)).pow(2).mul(smoothstep(0.55, 0.95, A.gece));
+    sp.colorNode = renk.mul(kirp).mul(exp(uzk.mul(-0.00022))).mul(2.4).mul(exp(uzk.mul(A.katman.x.add(A.sisYogun)).mul(A.stil).negate())); sp.opacityNode = oneMinus(smoothstep(0.05, 0.5, mer)).pow(2).mul(smoothstep(0.55, 0.95, A.gece));
     im.frustumCulled = false; this.isik = im; this.grup.add(im);
     void float; void oneMinus; void normalWorld; void positionGeometry;
   }
@@ -71,6 +73,7 @@ export class Ufuk {
     // Oyuncuyla birlikte kısmen kayar: dağlar yavaş, inandırıcı paralaks verir
     this.halka.position.set(x * 0.86, 0, z * 0.86);
     this.bulut.position.x = x; this.bulut.position.z = z;
-    const o = 1 - kar01(820, 1090, s); this.bulutOpak.value = o; this.bulut.visible = o > 0.01; this.isik.visible = s > 1900;
+    const D = A.deniz.value; this.bulut.position.y = 235 + D.x; // sis göğünde deniz yükselir, oyuncu içine dalarken açılır
+    const o = D.y === 0 ? 0 : D.z > 0 ? 1 - kar01(850, 1000, s) : 1 - kar01(820, 1090, s); this.bulutOpak.value = o; this.bulut.visible = o > 0.01; this.isik.visible = s > 1900;
   }
 }

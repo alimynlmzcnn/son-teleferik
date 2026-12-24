@@ -1,0 +1,14 @@
+/* İlk koşu ipucu balonu. Üst orta şeritte durur: hız (sol alt), puan (sağ alt), turbo yayı ve altyazı (alt orta) ile çakışmaz. */
+.st-ipucu.st-ogren {
+  position: absolute; left: 50%; top: calc(var(--kenar-y) + var(--u) * 3.6); transform: translateX(-50%);
+  width: max-content; max-width: min(88%, 30em); text-align: center; text-wrap: balance; white-space: normal;
+  padding: calc(var(--u) * .4) calc(var(--u) * .9); border-radius: calc(var(--u) * .8);
+  background: rgb(13 22 44 / .55); box-shadow: 0 0 0 max(1px, calc(var(--u) * .08)) rgb(242 182 50 / .35);
+  font-size: calc(var(--u) * 1.35); line-height: 1.3; font-weight: 400 !important;
+  animation: st-ipucu-giris .35s cubic-bezier(.2, .8, .2, 1);
+}
+.st-ipucu.st-ogren b { color: var(--hardal); font-weight: 700; }
+.st.dokunmatik .st-ipucu.st-ogren { top: calc(var(--kenar-y) + var(--u) * 14); font-size: calc(var(--u) * 1.25); }
+.st-ipucu.st-ogren[hidden] { display: none !important; }
+@keyframes st-ipucu-giris { from { opacity: 0; transform: translate(-50%, calc(var(--u) * -.5)); } }
+@media (prefers-reduced-motion: reduce) { .st-ipucu.st-ogren { animation: none; } }
