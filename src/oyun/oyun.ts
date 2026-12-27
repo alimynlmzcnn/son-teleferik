@@ -4,6 +4,7 @@ import { OLAGAN, type EsyaTuru, type GunlukInis, type HayaletKare, type Kural, t
 import type { DenizSistemi, HayaletSistemi, Kalite, Kare, SesSistemi, Sistem, YanKarakter } from '../contracts/sahne';
 import { KareSiniri } from '../core/kare';
 import { ara, kis } from '../core/rng';
+import { TopluDerleme } from '../render/derle';
 import { BOLUMLER, TOPLAM, yandan, yolda } from '../track/parkur';
 import { yukseklik } from '../track/arazi';
 import { DT, ilkDurum, KizakSim } from '../sim/fizik';
@@ -90,6 +91,7 @@ export class Oyun {
     const [bitki, yapi, tel, kar, efekt] = await Promise.all([
       ad(bitkiKur(this.dunya.nesneler, this.kalite, r), 'Köy uyanıyor'), ad(yapiKur(this.dunya, this.kalite), 'Kabin yola çıkıyor'), ad(teleferikKur(), 'Kızak yağlanıyor'), ad(karakterYukle(), 'Kar yağıyor'), ad(efektKur(this.dunya, this.kalite), 'Güneş alçalıyor'),
     ]);
+    this.derleme = new TopluDerleme(r); this.derleme.basla(); // ağaç kartları pişti; bundan sonraki boru hatları paralel derlenir
     this.hGorsel = kar.hayalet; this.efekt = efekt; efekt.bagla(this.jeton, this.adam); this.deniz = kar.deniz; this.ece = kar.ece; this.kemal = kar.kemal; this.tel = tel;
     this.sistemler = [bitki, yapi, tel, efekt]; (this as any).yapi = yapi; (efekt as any).bacalarAyarla?.(yapi.bacalar);
     for (const s of [...this.sistemler, this.deniz]) this.S.sahne.add(s.grup);
@@ -105,7 +107,7 @@ export class Oyun {
     this.arayuz.yukleme(0.75, 'Işık ayarlanıyor');
     // Gölgelendiricileri önceden derle: her bölümden birer kare çiz
     this.S.r.setAnimationLoop((t) => { if (this.kareSiniri.gec(t, this.ayar.kare60 ? 1000 / 60 : 0)) this.dongu(t); });
-    if (q.get('metre') || q.get('oto')) this.test(); else await this.isit();
+    if (q.get('metre') || q.get('oto')) { await this.derlemeBitsin(); this.test(); } else await this.isit();
   }
   /** Her bölümü bir kez çizer; sürüşte ilk kullanım takılması olmaz */
   private async isit() {
@@ -114,13 +116,19 @@ export class Oyun {
       const p = yolda(s); this.gorsel = this.onceki = ilkDurum(s, 15); this.tk.sifirla(); this.tk.guncelle(this.gorsel, 0.016);
       this.S.arazi.guncelle(p.x, p.z, true); this.cizKare(0.016); await new Promise((c) => requestAnimationFrame(c)); this.arayuz.yukleme(0.75 + 0.03 * i, 'Işık ayarlanıyor');
     }
+    const tumu = async () => {
     // Bütün ağlar bir kez çizilir: tampon ve gölgelendirici yüklemesi sürüşe takılma olarak düşmesin
     { const e: [THREE.Object3D, boolean, boolean][] = []; for (const g of [...this.sistemler.map((x) => x.grup), this.deniz.grup, this.kemal.grup, this.hGorsel.grup, this.surpriz.grup, this.aniG.grup]) g.traverse((o) => { e.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; });
       for (let i = 0; i < 2; i++) { this.S.ciz(); await new Promise((c) => requestAnimationFrame(c)); } for (const [o, v, f] of e) { o.visible = v; o.frustumCulled = f; } }
+    };
+    await tumu(); await this.derlemeBitsin(); await tumu(); // ilkinde boru hatları istenir, ikincisinde gerçekten çizilir
     this.hazirla(this.mod); this.tk.sifirla(); this.tk.guncelle(this.gorsel, 0.016); this.S.arazi.guncelle(this.S.kam.position.x, this.S.kam.position.z, true);
     for (let i = 0; i < 400 && this.S.arazi.kalan > 12; i++) await new Promise((c) => setTimeout(c, 25));
     this.donuk = false; this.arayuz.yukleme(1, 'Hazır'); this.menu(); setTimeout(() => ((window as any).HAZIR = true), 600);
   }
+  private derleme!: TopluDerleme;
+  /** Paralel derlemeyi bekler, sonra yarım pişen gök yansımasını yeniler */
+  private async derlemeBitsin() { await this.derleme.bekle((p) => this.arayuz.yukleme(0.85 + 0.13 * p, 'Işık ayarlanıyor')); this.derleme.bitir(); this.S.ortamTazele(); }
   private tahminKalite(): Kalite { return /Mobi|Android/i.test(navigator.userAgent) ? 'dusuk' : 'yuksek'; }
   private ayarUygula() {
     const a = this.ayar; this.tk.yatmaAcik = a.kameraYatma; this.tk.sarsintiAcik = a.sarsinti; if (this.girdi) this.girdi.titresimAcik = a.sarsinti; this.ses?.ayar(a.ses);

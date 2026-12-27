@@ -56,7 +56,8 @@ export class Sahne {
     const P = this.son.p, v = _v.copy(A.gunesYon.value).multiplyScalar(1000).add(k.position).project(k), on = _w.copy(A.gunesYon.value).dot(k.getWorldDirection(_u));
     P.gunesEkran.value.set(v.x * 0.5 + 0.5, 0.5 - v.y * 0.5); P.huzme.value = kis((on - 0.15) / 0.5, 0, 1) * A.gunesDisk.value * (s > 1000 && s < 2150 ? 1.5 : 0.7); P.zaman.value = zaman % 10;
   }
-  gokSec(id: string) { this.atm.gokSec(id); this.ortamS = -1e9; }
+  gokSec(id: string) { this.atm.gokSec(id); this.ortamTazele(); }
+  /** Gök yansıması bir sonraki karede yeniden pişer */ ortamTazele() { this.ortamS = -1e9; }
   ciz() { this.golgeSirasi(); this.son.ciz(); }
   private golgeKare = 0; private golgeKam = new THREE.Vector3(); private golgeYon = new THREE.Vector3();
   /** İlk kaskad her karede, ötekiler sırayla iki karede bir çizilir: çizilmeyen kaskad haritasını ve matrisini birlikte korur, dünyada kaymaz.
