@@ -5,7 +5,8 @@ export interface Ag { poz: Float32Array; nor: Float32Array; ix: Uint32Array; kem
 const uzak = (p: Parca, x: number, y: number, z: number) => {
   const e = p.ez ?? 1, ax = p.a[0], ay = p.a[1], az = p.a[2], bx = p.b[0] - ax, by = p.b[1] - ay, bz = p.b[2] - az;
   const t = kis(((x - ax) * bx + (y - ay) * by + (z - az) * bz) / (bx * bx + by * by + bz * bz + 1e-9), 0, 1);
-  return (Math.hypot((x - ax - bx * t) / e, y - ay - by * t, z - az - bz * t) - p.ra - (p.rb - p.ra) * t) * Math.min(1, e);
+  const dx = (x - ax - bx * t) / e, dy = y - ay - by * t, dz = z - az - bz * t; // hypot V8'de yavaş; açılışta milyonlarca kez çağrılır
+  return (Math.sqrt(dx * dx + dy * dy + dz * dz) - p.ra - (p.rb - p.ra) * t) * Math.min(1, e);
 };
 /** Parçaların yumuşak birleşimini "surface nets" ile tek ağa çevirir ve kemik ağırlıklarını uzaklıktan çıkarır. */
 export function yumusakAg(ps: Parca[], h: number, kGenel: number, yayilma: number): Ag {

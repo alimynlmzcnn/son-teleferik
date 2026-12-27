@@ -28,7 +28,7 @@ const tr = {
   ayar: {
     baslik: 'Ayarlar', geri: 'Tamam', goruntu: 'Görüntü', konfor: 'Hareket ve okunurluk', ses: 'Ses', tuslar: 'Tuşlar',
     kalite: 'Kalite', kaliteler: { otomatik: 'Otomatik', dusuk: 'Düşük', orta: 'Orta', yuksek: 'Yüksek', sinematik: 'Sinematik' },
-    kameraYatma: 'Kamera virajda yatsın', sarsinti: 'Kamera sarsılsın', bulaniklik: 'Hareket bulanıklığı',
+    kare60: 'En çok 60 kare (pili korur)', kameraYatma: 'Kamera virajda yatsın', sarsinti: 'Kamera sarsılsın', bulaniklik: 'Hareket bulanıklığı',
     buyukYazi: 'Büyük yazı', yuksekKontrast: 'Yüksek kontrast', renkKoru: 'Yol çizgisinde desen kullan',
     genel: 'Genel', muzik: 'Müzik', efekt: 'Efekt', tusBekle: 'Bir tuşa bas', tusSifirla: 'Tuşları sıfırla', yuzde: 'yüzde',
   },

@@ -13,7 +13,7 @@ export class Havuz {
   constructor(public kap: number) {
     this.sinir = kap; this.veri = new Float32Array(kap * ADIM);
     for (let i = 0; i < kap; i++) this.veri[i * ADIM + 3] = -1e4;
-    this.tampon = new THREE.InstancedInterleavedBuffer(this.veri, ADIM); this.tampon.setUsage(THREE.DynamicDrawUsage);
+    this.tampon = new THREE.InstancedInterleavedBuffer(this.veri, ADIM); // DynamicDrawUsage yok: three 0.188 böyle tamponu her geçişte baştan yükler, yayinla() aralığı boşa giderdi.
     this.geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-0.5, -0.5, 0, 0.5, -0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0]), 3));
     this.geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]), 2)); this.geo.setIndex([0, 1, 2, 0, 2, 3]);
     ['hA', 'hB', 'hC', 'hD', 'hE'].forEach((n, i) => this.geo.setAttribute(n, new THREE.InterleavedBufferAttribute(this.tampon, 4, i * 4)));

@@ -24,10 +24,15 @@ export function bankaKur(ctx: BaseAudioContext, ham: Map<string, Ham>): Banka {
 export function sesKur(): SesSistemi {
   const ham = hamUret(); let motor: Motor | null = null, ctx: AudioContext | null = null, acilis: Promise<void> | null = null, sus = false, sahne: boolean | null = null;
   let ayarlar = { genel: 1, muzik: 1, efekt: 1 };
-  const gorunur = () => { if (!ctx) return; if (document.hidden) void ctx.suspend(); else void ctx.resume(); };
+  // Hiçbir şey duyulmuyorken (duraklatma, ana ses 0) bağlam uyur: bütün çizge yoksa sessizce işlenmeye devam eder
+  let uyku = 0; const sessiz = () => sus || !ayarlar.genel;
+  const gorunur = () => {
+    if (!ctx) return; clearTimeout(uyku);
+    if (document.hidden) void ctx.suspend(); else if (!sessiz()) void ctx.resume(); else uyku = window.setTimeout(() => void ctx!.suspend(), 400); // önce kısılma bitsin
+  };
   return {
     baslat() {
-      if (acilis) { if (ctx && ctx.state !== 'running' && !document.hidden) return ctx.resume(); return acilis; }
+      if (acilis) { if (ctx && ctx.state !== 'running' && !document.hidden && !sessiz()) return ctx.resume(); return acilis; }
       ctx = new AudioContext({ sampleRate: SR, latencyHint: 'interactive' }); const c = ctx, uyan = c.resume(); // hareket izni eşzamanlı kullanılır
       acilis = (async () => {
         const h = await ham; const m = new Motor(c, bankaKur(c, h)); h.clear(); m.hazirla(); m.ayar(ayarlar); m.sustur(sus); m.ac(); if (sahne !== null) m.sonSahne(sahne); motor = m;
@@ -36,12 +41,12 @@ export function sesKur(): SesSistemi {
       return acilis;
     },
     guncelle(k, fark) { if (motor && ctx!.state === 'running') motor.guncelle(k, fark); },
-    arayuz(ad) { motor?.arayuz(ad); },
+    arayuz(ad) { if (!sessiz()) motor?.arayuz(ad); }, // uyurken istenen ses birikip uyanınca hep birden çalmasın
     kaza(acik) { motor?.kaza(acik); },
     sonSahne(gizli) { sahne = motor ? null : gizli; motor?.sonSahne(gizli); },
-    ayar(a) { ayarlar = { ...a }; motor?.ayar(ayarlar); if (!sus) motor?.sustur(false); },
-    sustur(s) { sus = s; motor?.sustur(s); },
-    puan(o) { if (motor) puanCal(motor, o); },
-    odul(ad, v) { if (motor) odulCal(motor, ad, v); },
+    ayar(a) { ayarlar = { ...a }; motor?.ayar(ayarlar); if (!sus) motor?.sustur(false); gorunur(); },
+    sustur(s) { sus = s; motor?.sustur(s); gorunur(); },
+    puan(o) { if (motor && !sessiz()) puanCal(motor, o); },
+    odul(ad, v) { if (motor && !sessiz()) odulCal(motor, ad, v); },
   };
 }

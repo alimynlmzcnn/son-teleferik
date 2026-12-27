@@ -33,7 +33,7 @@ describe('yedek-v1 kayıtları yeni sürümde', () => {
   test('ayar kaydı alan alan aynen okunur', async () => {
     eskiDepo();
     const k = await yukle();
-    expect(k.ayarlariOku()).toEqual(eskiAyar);
+    expect(k.ayarlariOku()).toEqual({ ...eskiAyar, kare60: false });
   });
 
   test('her modun rekoru süre, puan ve temiz bayrağıyla korunur', async () => {
@@ -73,8 +73,8 @@ describe('yedek-v1 kayıtları yeni sürümde', () => {
     eskiDepo();
     const k = await yukle();
     k.ayarlariYaz(k.ayarlariOku());
-    expect(JSON.parse(depo.get(ON + 'ayar') ?? 'null')).toEqual(eskiAyar);
-    expect(k.ayarlariOku()).toEqual(eskiAyar);
+    expect(JSON.parse(depo.get(ON + 'ayar') ?? 'null')).toEqual({ ...eskiAyar, kare60: false });
+    expect(k.ayarlariOku()).toEqual({ ...eskiAyar, kare60: false });
   });
 
   test('eksik alanlı eski ayar kaydı kalan alanları varsayılana çevirir, verilenleri korur', async () => {

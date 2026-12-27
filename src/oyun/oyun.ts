@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu';
 import type { BolumId, Girdi, KizakDurum, Olay } from '../contracts/types';
 import { OLAGAN, type EsyaTuru, type GunlukInis, type HayaletKare, type Kural, type Madalya, type MenuEk, type Meydan, type Secim, type SonucEk, type YarisModu } from '../contracts/ilerleme';
 import type { DenizSistemi, HayaletSistemi, Kalite, Kare, SesSistemi, Sistem, YanKarakter } from '../contracts/sahne';
+import { KareSiniri } from '../core/kare';
 import { ara, kis } from '../core/rng';
 import { BOLUMLER, TOPLAM, yandan, yolda } from '../track/parkur';
 import { yukseklik } from '../track/arazi';
@@ -103,7 +104,7 @@ export class Oyun {
     addEventListener('resize', () => this.S.boyutla(this.kalite)); document.addEventListener('visibilitychange', () => { this.sonT = 0; if (document.hidden && this.durum === 'surus' && !this.oto) this.duraklat(); });
     this.arayuz.yukleme(0.75, 'Işık ayarlanıyor');
     // Gölgelendiricileri önceden derle: her bölümden birer kare çiz
-    this.S.r.setAnimationLoop((t) => this.dongu(t));
+    this.S.r.setAnimationLoop((t) => { if (this.kareSiniri.gec(t, this.ayar.kare60 ? 1000 / 60 : 0)) this.dongu(t); });
     if (q.get('metre') || q.get('oto')) this.test(); else await this.isit();
   }
   /** Her bölümü bir kez çizer; sürüşte ilk kullanım takılması olmaz */
@@ -143,6 +144,7 @@ export class Oyun {
     return { jeton: this.atolye.jeton, seviye: this.defter.seviye(), gorev: this.defter.aktif(), madalya, lig: Object.fromEntries((['zirve', 'orman', 'koy', 'sehir'] as const).map((b) => [b, ligDurum(b, rekorOku(b)?.sure ?? null)])) as Record<BolumId, LigDurum>, gunluk: { ...gununInisi(g), ...gd, odul: gd.bugun ? 0 : gunlukOdul(gd.seri + 1) }, meydan: m && { ad: m.ad, mod: m.mod, sure: m.sure } };
   }
   basla(m: KabinModu, ilkMi: boolean) {
+    this.ses?.sustur(false); // duraklatmadan da gelinir
     this.agirT = 0; this.akis = 1; this.izleBit(); this.anlar.length = 0;
     { const y = m + (this.gunluk?.gun ?? '') + (this.yarisMeydan ? 'm' : ''); this.tekrar = y === this.sonYaris ? this.tekrar + 1 : 0; this.sonYaris = y; }
     void this.ses.baslat(); this.hazirla(m); this.puan.sifirla(this.sim.d.s); this.jeton.sifirla(); this.adam.sifirla(); this.ani.sifirla(); this.aniG.sifirla(); this.surpriz.basla(Math.floor(performance.now()) + ++this.kosuNo * 7919, baslangic(m), bitisS(m), this.S.atm.gece > 0.5); this.ozet.sifirla(m, !!this.gunluk); this.hKayit.sifirla(); this.hayalet = this.hayaletBul(m); this.replik.sifirla(); this.tk.sifirla(); this.ses.kaza(false); this.arayuz.kaza(false); this.arayuz.karartma(0); this.basMod = m;
@@ -154,7 +156,7 @@ export class Oyun {
   private izle() { this.izliyor = this.yayin.basla(this.sonKod, this.anlar); this.arayuz.izleniyor(this.izliyor); }
   private izleBit() { if (!this.izliyor) return; this.izliyor = false; this.yayin.bitir(); this.arayuz.izleniyor(false); }
   private fotoKapat() { this.foto.kapat(); this.arayuz.fotoKapat(); }
-  menu() { this.izleBit(); this.sinav = null; this.surpriz.sifirla(); this.oynatici.dur(); this.durum = 'menu'; this.gunluk = this.yarisMeydan = null; this.kural = OLAGAN; this.jeton.carpan = 1; this.jeton.sifirla(); this.adam.sifirla(); if (!this.sorguU.get('gok')) this.S.gokSec(this.atolye.secim.gok); this.hazirla(this.basMod); this.arayuz.kaza(false); this.arayuz.siyahBant(false); this.arayuz.ekran('menu'); this.ses?.kaza(false); }
+  menu() { this.ses?.sustur(false); this.izleBit(); this.sinav = null; this.surpriz.sifirla(); this.oynatici.dur(); this.durum = 'menu'; this.gunluk = this.yarisMeydan = null; this.kural = OLAGAN; this.jeton.carpan = 1; this.jeton.sifirla(); this.adam.sifirla(); if (!this.sorguU.get('gok')) this.S.gokSec(this.atolye.secim.gok); this.hazirla(this.basMod); this.arayuz.kaza(false); this.arayuz.siyahBant(false); this.arayuz.ekran('menu'); this.ses?.kaza(false); }
   private onizle(m: KabinModu) { this.basMod = m; this.hazirla(m); this.tk.sifirla(); }
   duraklat() { if (this.durum !== 'surus' && this.durum !== 'kaza') return; this.uzaklik = this.durum === 'kaza' ? 1 : 0; this.durum = 'duraklat'; this.arayuz.ekran('duraklat'); this.ses.sustur(true); }
   /** Arayüzdeki "devam" ve "geç" düğmeleri de buraya gelir; sahnede ve kazada kay tuşu gibi davranır */
@@ -169,8 +171,8 @@ export class Oyun {
       if (ad === 'klip') { this.klip(); return; }
       if (this.durum === 'acilis' || this.durum === 'son') { if (ad === 'kay' || ad === 'duraklat') this.oynatici.atla(); return; }
       if (ad === 'duraklat') { this.durum === 'duraklat' ? this.devam() : this.duraklat(); return; }
-      if (ad === 'yeniden' && ['surus', 'kaza', 'sonuc', 'duraklat'].includes(this.durum)) { if (this.durum === 'duraklat') this.ses.sustur(false); this.basla(this.mod, false); return; }
-      if (ad === 'bolumSec' && this.durum !== 'yukleme') { if (this.durum === 'duraklat') this.ses.sustur(false); this.menu(); return; }
+      if (ad === 'yeniden' && ['surus', 'kaza', 'sonuc', 'duraklat'].includes(this.durum)) { this.basla(this.mod, false); return; }
+      if (ad === 'bolumSec' && this.durum !== 'yukleme') { this.menu(); return; }
       if (ad === 'kay' && this.durum === 'kaza' && this.kazaT > 0.25) this.kontrolNoktasi();
   }
   /** Kazadan dönüş: yükleme yok, tek karede */
@@ -181,6 +183,7 @@ export class Oyun {
   }
   private kareKur() { this.kare = { dt: 0, zaman: 0, bolumSaati: 0, kamera: this.S.kam, d: this.gorsel, kabin: this.kabin.durum(0), gece: 0, olaylar: [], duraklatildi: false, kombo: this.puan.kombo, bitis: bitisS(this.mod) }; }
 
+  private kareSiniri = new KareSiniri();
   private dongu(ms: number) {
     const dt = this.sonT ? Math.min(0.1, (ms - this.sonT) / 1000) : 1 / 60; const ham = this.sonT ? ms - this.sonT : 16.7; this.sonT = ms; if (this.donuk) return;
     this.akis += ((this.agirT > 0 ? 0.28 : 1) - this.akis) * (1 - Math.exp(-dt * 22)); this.agirT = Math.max(0, this.agirT - dt); if (this.durum !== 'surus' && this.durum !== 'sonuc') this.akis = 1; const adt = dt * this.akis;

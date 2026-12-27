@@ -4,7 +4,8 @@ import type { Engel, KizakDurum } from '../contracts/types';
 import { yukseklik } from '../track/arazi';
 import type { Iskelet, Yan } from './iskelet';
 
-export const rapierHazir = () => RAPIER.init();
+/** Fizik motoru ayrı dosyadan iner; bağlantı bir an koparsa bir kez daha denenir, yine olmazsa oyun hata ekranını gösterir */
+export const rapierHazir = () => RAPIER.init().catch(() => new Promise((r) => setTimeout(r, 1200)).then(() => RAPIER.init()));
 const G = 48, H = 0.75, IKI = [0, 1] as const; // yerel yükseklik alanı: hücre sayısı ve boyu
 interface Parca { ad: string; g: RAPIER.RigidBody; p: THREE.Vector3; pp: THREE.Vector3; q: THREE.Quaternion; pq: THREE.Quaternion }
 interface Sinir { a: Parca; b: Parca; enc: number; guc: number }

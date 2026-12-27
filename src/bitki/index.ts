@@ -60,7 +60,8 @@ export async function bitkiKur(nesneler: Yerlesim[], kalite: Kalite, renderer: T
   const ucgen: number[] = [];
   const kur = (g: THREE.BufferGeometry, m: THREE.Material, sinir: number, ad: string, golge: 'al' | 'yalniz' | 'yok'): Cizim => {
     const geo = new THREE.InstancedBufferGeometry(); geo.setIndex(g.index); for (const k of Object.keys(g.attributes)) geo.setAttribute(k, g.attributes[k] as THREE.BufferAttribute);
-    const tampon = new THREE.InstancedInterleavedBuffer(new Float32Array(Math.max(1, sinir) * ADIM), ADIM); tampon.setUsage(THREE.DynamicDrawUsage);
+    const tampon = new THREE.InstancedInterleavedBuffer(new Float32Array(Math.max(1, sinir) * ADIM), ADIM);
+    // DynamicDrawUsage yok: three 0.188 böyle tamponu her geçişte baştan yükler (kare başına ~1 MB). needsUpdate yeter.
     geo.setAttribute('oA', new THREE.InterleavedBufferAttribute(tampon, 4, 0)); geo.setAttribute('oB', new THREE.InterleavedBufferAttribute(tampon, 4, 4)); geo.instanceCount = 0;
     const ag = new THREE.Mesh(geo, m); ag.name = ad; ag.frustumCulled = false; ag.matrixAutoUpdate = false; ag.castShadow = golge === 'yalniz'; ag.receiveShadow = golge === 'al'; grup.add(ag);
     const c: Cizim = { ag, geo, tampon, n: 0, sinir }; ucgen.push(g.index!.count / 3);

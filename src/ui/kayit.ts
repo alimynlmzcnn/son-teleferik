@@ -11,6 +11,7 @@ export const KALITELER: readonly KaliteSecimi[] = ['otomatik', 'dusuk', 'orta', 
 
 export interface Ayarlar {
   kalite: KaliteSecimi;
+  kare60: boolean; // en çok 60 kare: hızlı ekranda bilgisayar daha az çalışır
   kameraYatma: boolean; sarsinti: boolean;
   bulaniklik: number; // 0..1
   buyukYazi: boolean; yuksekKontrast: boolean; renkKoru: boolean;
@@ -31,7 +32,7 @@ const azHareket = () => typeof matchMedia === 'function' && matchMedia('(prefers
 export function varsayilanAyarlar(): Ayarlar {
   const az = azHareket();
   return {
-    kalite: 'otomatik', kameraYatma: !az, sarsinti: !az, bulaniklik: az ? 0 : 0.5,
+    kalite: 'otomatik', kare60: false, kameraYatma: !az, sarsinti: !az, bulaniklik: az ? 0 : 0.5,
     buyukYazi: false, yuksekKontrast: typeof matchMedia === 'function' && matchMedia('(prefers-contrast: more)').matches, renkKoru: false,
     ses: { genel: 0.8, muzik: 0.7, efekt: 0.9 }, tuslar: varsayilanTuslar(),
   };
@@ -68,7 +69,7 @@ export function ayarlariOku(): Ayarlar {
   }
   return {
     kalite: KALITELER.includes(k.kalite as KaliteSecimi) ? (k.kalite as KaliteSecimi) : v.kalite,
-    kameraYatma: evet(k.kameraYatma, v.kameraYatma), sarsinti: evet(k.sarsinti, v.sarsinti), bulaniklik: oran(k.bulaniklik, v.bulaniklik),
+    kare60: evet(k.kare60, v.kare60), kameraYatma: evet(k.kameraYatma, v.kameraYatma), sarsinti: evet(k.sarsinti, v.sarsinti), bulaniklik: oran(k.bulaniklik, v.bulaniklik),
     buyukYazi: evet(k.buyukYazi, v.buyukYazi), yuksekKontrast: evet(k.yuksekKontrast, v.yuksekKontrast), renkKoru: evet(k.renkKoru, v.renkKoru),
     ses: { genel: oran(s.genel, v.ses.genel), muzik: oran(s.muzik, v.ses.muzik), efekt: oran(s.efekt, v.ses.efekt) },
     tuslar: v.tuslar,

@@ -236,7 +236,7 @@ export function arayuzKur(kok: HTMLElement, g: ArayuzGeri): Arayuz {
     const grup = (b: string, ...c: Cocuk[]) => el('div', 'st-a-grup', { role: 'group', 'aria-label': b }, el('h3', '', {}, b), ...c);
     aGovde.replaceChildren(
       el('div', 'st-a-sutun', {},
-        grup(M.ayar.goruntu, satir(M.ayar.kalite, kalite), surgu(M.ayar.bulaniklik, () => ayar.bulaniklik, (n) => { ayar.bulaniklik = n; })),
+        grup(M.ayar.goruntu, satir(M.ayar.kalite, kalite), anahtar(M.ayar.kare60, () => ayar.kare60, (b) => { ayar.kare60 = b; }), surgu(M.ayar.bulaniklik, () => ayar.bulaniklik, (n) => { ayar.bulaniklik = n; })),
         grup(M.ayar.ses, ...(['genel', 'muzik', 'efekt'] as const).map((k) => surgu(M.ayar[k], () => ayar.ses[k], (n) => { ayar.ses[k] = n; })))),
       el('div', 'st-a-sutun', {}, grup(M.ayar.konfor,
         ...(['kameraYatma', 'sarsinti', 'buyukYazi', 'yuksekKontrast', 'renkKoru'] as const).map((k) => anahtar(M.ayar[k], () => ayar[k], (b) => { ayar[k] = b; })))),
@@ -300,6 +300,7 @@ export function arayuzKur(kok: HTMLElement, g: ArayuzGeri): Arayuz {
     if (OYUNDA.includes(simdi) || e.ctrlKey || e.metaKey || e.altKey) return;
     // Bu ekranlarda oyunun tuş dinleyicisi kapalıdır; tek tuşla baştan başlamak yine de çalışmalı
     if ((simdi === 'sonuc' || simdi === 'duraklat') && !e.repeat && ayar.tuslar.yeniden.includes(e.code)) { e.preventDefault(); e.stopImmediatePropagation(); g.yeniden(); return; }
+    if (simdi === 'duraklat' && !e.repeat && ayar.tuslar.bolumSec.includes(e.code)) { e.preventDefault(); e.stopImmediatePropagation(); g.menu(); return; }
     if (e.key === 'Escape') {
       if (simdi === 'ayar') ayarKapat(); else if (simdi === 'duraklat') g.devam(); else if (simdi === 'atolye') atolyeKapat(); else if (simdi === 'lig' || simdi === 'rozet' || simdi === 'album') geriMenu(); else if (simdi === 'foto') g.fotoKapat(); else if (simdi === 'sonuc') g.menu(); else if (simdi === 'menu') kayDugme.focus(); else return;
       e.preventDefault(); e.stopImmediatePropagation(); return;
