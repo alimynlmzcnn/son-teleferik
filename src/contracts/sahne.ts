@@ -33,13 +33,17 @@ export interface DenizSistemi extends Sistem {
   odak(hedef: THREE.Vector3): THREE.Vector3;
   /** Ara sahne pozu */
   sahnePozu(ad: 'surus' | 'kos' | 'ayakta' | 'kizakTut' | 'sevin' | 'yorgun', t: number): void;
+  /** Ara sahnede bakılan dünya noktası (null: serbest) ve konuşma; pozdan önce çağrılır */
+  canli(hedef: THREE.Vector3 | null, konusuyor: boolean): void;
+  /** Başın dünya yeri */
+  basYeri(o: THREE.Vector3): THREE.Vector3;
   kizak: THREE.Object3D;
   /** Atölye seçimi; anında, yeni gölgelendirici derlemeden */
   stil(s: Secim): void;
 }
 /** src/karakter/hayalet.ts */
 export interface HayaletSistemi { grup: THREE.Object3D; /** null gizler */ goster(k: HayaletKare | null, dt: number, zaman: number): void }
-export interface YanKarakter { grup: THREE.Object3D; poz(ad: 'ayakta' | 'otur' | 'elSalla' | 'uyu' | 'telefon' | 'yuru', t: number): void }
+export interface YanKarakter { grup: THREE.Object3D; poz(ad: 'ayakta' | 'otur' | 'elSalla' | 'uyu' | 'telefon' | 'yuru', t: number): void; canli(hedef: THREE.Vector3 | null, konusuyor: boolean): void; basYeri(o: THREE.Vector3): THREE.Vector3 }
 /** src/audio/index.ts */
 export interface SesSistemi {
   baslat(): Promise<void>; // ilk tuşta

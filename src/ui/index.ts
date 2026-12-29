@@ -84,6 +84,8 @@ export interface Arayuz {
   olay(o: PuanOlay): void;
   /** Kısa bildirim */
   puanPatla(metin: string): void;
+  /** Ortadaki tek satır (src/oyun/vurgu.ts). ms 0: yenisi gelene kadar durur; boş metin kaldırır */
+  vurgu(metin: string, tur: 'hedef' | 'iyi' | 'kotu', ms: number): void;
   karartma(o: number): void;
   siyahBant(acik: boolean): void;
   /** true: sürüş göstergelerini gizle */
@@ -186,6 +188,7 @@ export function arayuzKur(kok: HTMLElement, g: ArayuzGeri): Arayuz {
   const yol = new YolCizgisi();
   const okUc = el('span', 'st-ok-uc'), hOk = el('div', 'st-ok', { 'aria-hidden': 'true' }, simge('st-f-simge'), okUc); hOk.hidden = true;
   const hPatla = el('p', 'st-patla', { 'aria-hidden': 'true' });
+  const hAn = el('p', 'st-an', { role: 'status' });
   const hPuanKap = el('div', 'st-puan', {}, hPatla, hPuan, hCarpan);
   const hBalon = el('p', 'st-balon'), hMesaj = el('div', 'st-mesaj', { 'aria-live': 'polite' }, hBalon); hBalon.hidden = true;
   const kDevam = odaksiz(dugme('', 'st-ipucu', () => g.devam())), kYeniden = odaksiz(dugme('', 'st-ipucu', () => g.yeniden()));
@@ -194,7 +197,7 @@ export function arayuzKur(kok: HTMLElement, g: ArayuzGeri): Arayuz {
   const hBasla = el('div', 'st-kaza st-basla', { role: 'status' }); hBasla.hidden = true;
   const hDur = odaksiz(dugme('', 'st-dur', () => g.duraklat?.(), { 'aria-label': M.surus.duraklat }));
   const hudEk = hudKur(), ipucuK = ipucuKur();
-  const hud = el('div', 'st-hud', {}, hSure, hFark, yol.c, el('p', 'st-hiz', {}, hHiz, el('span', 'st-birim', {}, M.surus.hizBirim)), hPuanKap, hOk, hudEk.kok);
+  const hud = el('div', 'st-hud', {}, hSure, hFark, yol.c, el('p', 'st-hiz', {}, hHiz, el('span', 'st-birim', {}, M.surus.hizBirim)), hPuanKap, hOk, hudEk.kok, hAn);
   const eSurus = el('section', 'st-ekran st-surus', { 'aria-label': M.ad }, hud, hMesaj, hKaza, hBasla, ipucuK.kok, hDur);
 
   // Duraklat
@@ -343,6 +346,7 @@ export function arayuzKur(kok: HTMLElement, g: ArayuzGeri): Arayuz {
   document.fonts?.ready.then(() => menuCiz());
 
   // Sürüş göstergeleri: son yazılan değerler
+  let anim: Animation | null = null;
   let vSure = -1, vHiz = -1, vPuan = -1, vCarpan = -1, vFark = NaN, vOkX = NaN, vOkY = NaN, vOk = false, mesajT = 0, karaO = -1, yukO = -1;
   let patla: Animation | null = null;
 
@@ -393,6 +397,13 @@ export function arayuzKur(kok: HTMLElement, g: ArayuzGeri): Arayuz {
     fotoAc(f) { goster('foto'); fotoE.ac(f); }, fotoKapat() { fotoE.kapat(); goster('duraklat'); },
     izleniyor(a) { sonucE.ekran.classList.toggle('st-izleniyor', a); },
     olay(o) { hudEk.olay(o); },
+    vurgu(metin, tur, ms) {
+      const az = matchMedia('(prefers-reduced-motion: reduce)').matches, gir = az ? 'none' : 'scale(.82)'; anim?.cancel(); anim = null;
+      if (!metin) { if (!hAn.textContent) return; anim = hAn.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260 }); anim.onfinish = () => { hAn.textContent = ''; }; return; }
+      hAn.textContent = metin; hAn.className = `st-an ${tur}`;
+      if (!ms) { anim = hAn.animate([{ opacity: 0, transform: gir }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.2,.8,.3,1)' }); return; }
+      anim = hAn.animate([{ opacity: 0, transform: gir }, { opacity: 1, transform: az ? 'none' : 'scale(1.06)', offset: 0.09 }, { opacity: 1, transform: 'none', offset: 0.18 }, { opacity: 1, offset: 0.85 }, { opacity: 0 }], { duration: ms }); anim.onfinish = () => { hAn.textContent = ''; };
+    },
     puanPatla(metin) {
       hPatla.textContent = metin; patla?.cancel();
       const az = matchMedia('(prefers-reduced-motion: reduce)').matches;

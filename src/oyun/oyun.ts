@@ -33,6 +33,7 @@ import { RozetDefteri } from './rozet';
 import { bugun, gunlukDurum, gunlukIsle, gunlukOdul, gununInisi } from './gunluk';
 import { HayaletKayit, hayaletOku, HayaletOynatici, hayaletYaz } from './hayalet';
 import { madalyaBul, sonrakiMadalya } from './madalya';
+import { hedefSoz, sureYaz as sureSoz, VurguSirasi } from './vurgu';
 import { meydanBaglantisi, meydanOku } from './meydan';
 import { OzetToplayici } from './ozet';
 import { JetonSim } from '../sim/jeton';
@@ -155,7 +156,7 @@ export class Oyun {
     this.ses?.sustur(false); // duraklatmadan da gelinir
     this.agirT = 0; this.akis = 1; this.izleBit(); this.anlar.length = 0;
     { const y = m + (this.gunluk?.gun ?? '') + (this.yarisMeydan ? 'm' : ''); this.tekrar = y === this.sonYaris ? this.tekrar + 1 : 0; this.sonYaris = y; }
-    void this.ses.baslat(); this.hazirla(m); this.puan.sifirla(this.sim.d.s); this.jeton.sifirla(); this.adam.sifirla(); this.ani.sifirla(); this.aniG.sifirla(); this.surpriz.basla(Math.floor(performance.now()) + ++this.kosuNo * 7919, baslangic(m), bitisS(m), this.S.atm.gece > 0.5); this.ozet.sifirla(m, !!this.gunluk); this.hKayit.sifirla(); this.hayalet = this.hayaletBul(m); this.replik.sifirla(); this.tk.sifirla(); this.ses.kaza(false); this.arayuz.kaza(false); this.arayuz.karartma(0); this.basMod = m;
+    void this.ses.baslat(); this.hazirla(m); this.puan.sifirla(this.sim.d.s); this.jeton.sifirla(); this.adam.sifirla(); this.ani.sifirla(); this.aniG.sifirla(); this.surpriz.basla(Math.floor(performance.now()) + ++this.kosuNo * 7919, baslangic(m), bitisS(m), this.S.atm.gece > 0.5); this.ozet.sifirla(m, !!this.gunluk); this.hKayit.sifirla(); this.hayalet = this.hayaletBul(m); this.replik.sifirla(); this.arayuz.vurgu('', 'hedef', 0); this.vurgu.basla(baslangic(m), bitisS(m), this.sinav || this.oto ? null : this.gunluk ? this.gunluk.tanim : this.yarisMeydan ? `${this.yarisMeydan.ad}: ${sureSoz(this.yarisMeydan.sure)}` : hedefSoz(m, rekorOku(m)?.sure ?? null)); this.tk.sifirla(); this.ses.kaza(false); this.arayuz.kaza(false); this.arayuz.karartma(0); this.basMod = m;
     if (ilkMi && !this.acilisGoruldu && (m === 'zirve' || m === 'tam') && !this.sorguU.get('oto')) { this.acilisGoruldu = true; this.durum = 'acilis'; this.arayuz.ekran('acilis'); this.oynatici.basla('acilis', () => this.surusBaslat()); }
     else this.surusBaslat();
   }
@@ -284,12 +285,14 @@ export class Oyun {
   }
   private rk = { bolumSaati: 0, d: null as any as KizakDurum, olaylar: [] as readonly Olay[], hayvanYakin: false, tekrar: 0, hayalet: null as number | null, kombo: this.puan.kombo, gunluk: false, gok: '' }; /** Aynı yarışın üst üste kaçıncı denemesi, 0'dan */ private tekrar = 0; private sonYaris = '';
   private sonSaat = 0; private hudV = { olaylar: [] as readonly Olay[], basladi: false, hiz: 0, sure: 0, puan: 0, carpan: 1, fark: 0, s: 0, kabinYon: null as null | { x: number; y: number }, kabinS: 0, d: null as any as KizakDurum, ek: { sarj: 0, turbo: 0, turboGuc: 0, kombo: this.puan.kombo, jeton: 0, hayalet: null as number | null } }; private yonV = { x: 0, y: 0 };
+  private vurgu = new VurguSirasi(); private vurguV = { t: 0, s: 0, basladi: false, kazada: false, fark: 0, hayalet: null as number | null };
   private hud(d: KizakDurum, saat: number) {
     const h = this.hudV, k = this.kare.kabin; h.basladi = d.basladi; h.hiz = this.durum === 'kaza' ? 0 : d.hiz * 3.6; h.sure = saat; h.puan = this.puan.puan; h.carpan = this.puan.carpan; h.fark = this.kabin.fark(d.s, saat); h.s = d.s; h.kabinS = k.s; h.d = d;
     { const e = h.ek, z = this.hayalet?.zaman(d.s); e.sarj = d.sarj; e.turbo = d.turbo; e.turboGuc = d.turboGuc; e.jeton = this.jeton.toplam; e.hayalet = z == null || !d.basladi ? null : z - saat; }
     _v.set(k.x, k.y - 2, k.z).applyMatrix4(this.S.kam.matrixWorldInverse); const arka = _v.z > 0; _v.applyMatrix4(this.S.kam.projectionMatrix);
     if (arka || Math.abs(_v.x) > 0.97 || Math.abs(_v.y) > 0.97) { let x = arka ? -_v.x : _v.x, y = arka ? -Math.abs(_v.y) : _v.y; const m = Math.max(Math.abs(x), Math.abs(y), 0.001); this.yonV.x = x / m; this.yonV.y = y / m; h.kabinYon = this.yonV; } else h.kabinYon = null;
     h.olaylar = this.olaylar; this.arayuz.suru(h);
+    { const V = this.vurguV; V.t = saat; V.s = d.s; V.basladi = d.basladi; V.kazada = this.durum === 'kaza'; V.fark = h.fark; V.hayalet = h.ek.hayalet; const y = this.vurgu.guncelle(V); if (y) { this.arayuz.vurgu(y.metin, y.tur, y.ms); if (y.tur === 'iyi') { this.ses.odul('gorev', 0); this.girdi.titret('turbo', 1); } } }
     if (this.durum === 'surus') { this.replikYaz(); }
   }
   private menuKamera(dt: number) {

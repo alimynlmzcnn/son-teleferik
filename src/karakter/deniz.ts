@@ -9,6 +9,8 @@ import { yolda, type YolNokta } from '../track/parkur';
 import { Ip } from './ip';
 import { isaret, Iskelet, YANLAR, YayKemik } from './iskelet';
 import type { MalzemeAyar } from './malzeme';
+import { Yuruyus } from './yuruyus';
+import { Bakis } from './canli';
 import { ayaktaPoz, can, Yayli, yum } from './pozlar';
 import { Ragdoll } from './ragdoll';
 
@@ -133,11 +135,14 @@ export class Deniz implements DenizSistemi {
   /** Grup uzayındaki (x,z) noktasının altında kar yüzeyinin yerel yüksekliği */
   private yerelZemin(x: number, zz: number) { const g = this.grup; w.set(x, 0, zz).applyQuaternion(g.quaternion).add(g.position); const y = yukseklik(w.x, w.z); return kis((y - w.y) / Math.max(0.6, Math.cos(g.rotation.x) * Math.cos(g.rotation.z)), -0.35, 0.35); }
   private zeminF = (x: number, zz: number) => this.d ? this.yerelZemin(x, zz) : 0;
-  private sahneCiz(_dt: number) {
-    const ad = this.sahne, t = this.sahneT, kz = this.kizak; this.tutL = this.tutR = 0;
-    if (ad === 'kos') { kz.position.set(0.12, this.zeminF(0.12, 1.55), 1.55); kz.rotation.y = Math.sin(t * 5) * 0.03; this.tutR = 1; ayaktaPoz(this.s, { tur: 'kos', t, zemin: this.zeminF, ipte: true }); return; }
+  private yol = new Yuruyus(); private bakis = new Bakis(); private hedef: THREE.Vector3 | null = null; private konusuyor = false; private hv0 = new THREE.Vector3();
+  canli(h: THREE.Vector3 | null, konusuyor: boolean) { this.hedef = h ? this.hv0.copy(h) : null; this.konusuyor = konusuyor; }
+  basYeri(o: THREE.Vector3) { this.grup.updateWorldMatrix(true, false); return o.copy(this.s.p('bas')).applyMatrix4(this.grup.matrixWorld); }
+  private sahneCiz(dt: number) {
+    const ad = this.sahne, t = this.sahneT, kz = this.kizak, G = this.grup, yol = this.yol.olc(G.position.x, G.position.z, G.rotation.y, dt, this.s.S), canli = this.bakis.guncelle(this.hedef, this.konusuyor, G, this.s.p('bas'), dt); this.tutL = this.tutR = 0;
+    if (ad === 'kos') { kz.position.set(0.12, this.zeminF(0.12, 1.55), 1.55); kz.rotation.y = Math.sin(t * 5) * 0.03; this.tutR = 1; ayaktaPoz(this.s, { tur: 'kos', t, zemin: this.zeminF, ipte: true, yol }); return; }
     kz.position.set(0, 0, 0);
-    if (ad === 'kizakTut') ayaktaPoz(this.s, { tur: 'kizakTut', t, x: 0, z: 0.80, zemin: this.zeminF }); else ayaktaPoz(this.s, { tur: ad === 'surus' ? 'ayakta' : ad, t, x: 0.60, z: 0.05, zemin: this.zeminF });
+    if (ad === 'kizakTut') ayaktaPoz(this.s, { tur: 'kizakTut', t, x: 0, z: 0.80, zemin: this.zeminF }); else ayaktaPoz(this.s, { tur: ad === 'surus' ? 'ayakta' : ad, t, x: 0.60, z: 0.05, zemin: this.zeminF, yol, canli });
   }
   private ikincil(dt: number) {
     const s = this.s; qi.copy(this.grup.quaternion).invert(); g0.set(0, -9.81, 0); iv.copy(g0).sub(this.ivme).applyQuaternion(qi).sub(g0); const d = this.d, hz = d && this.sahne === 'surus' && !this.rag.acik ? d.hiz : 0;

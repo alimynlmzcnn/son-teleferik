@@ -5,8 +5,10 @@ import { adimBul, SAHNELER, type KameraAdi, type Sahne, type SahneAdi, type Sahn
 import { kar01, kis } from '../core/rng';
 import { TOPLAM, yandan, yolda } from '../track/parkur';
 import { yukseklik } from '../track/arazi';
+import { yolPayi } from '../karakter/yuruyus';
 import type { Oyun } from './oyun';
 
+const YB = [0, 1, 2, 3].map(() => new THREE.Vector3());
 const v = new THREE.Vector3(), b = new THREE.Vector3(), q0 = new THREE.Quaternion(), p0 = new THREE.Vector3();
 /** Parkur koordinatından dünya noktası; h zeminden yükseklik */
 const P = (s: number, u: number, h: number, o: THREE.Vector3) => { const p = yandan(s, u); return o.set(p.x, yukseklik(p.x, p.z) + h, p.z); };
@@ -53,7 +55,7 @@ export class SahneOynatici {
   private sus() { this.o.arayuz.altyazi('ece', ''); }
   dur() {
     this.tut = false; this.isik.siddet = 0; this.sus();
-    if (!this.etkin && !this.s) return; this.etkin = false; this.s = null; const o = this.o; o.deniz.grup.visible = true; { const gv = o.deniz.grup.getObjectByName('govde'); if (gv) gv.visible = true; } o.deniz.sahnePozu('surus', 0); o.kemal.grup.visible = false; if (this.foto) this.foto.visible = false;
+    if (!this.etkin && !this.s) return; this.etkin = false; this.s = null; const o = this.o; o.deniz.grup.visible = true; { const gv = o.deniz.grup.getObjectByName('govde'); if (gv) gv.visible = true; } o.deniz.canli(null, false); o.ece.canli(null, false); o.kemal.canli(null, false); o.deniz.sahnePozu('surus', 0); o.kemal.grup.visible = false; if (this.foto) this.foto.visible = false;
     istasyonSonen.value = 0;
     if (o.ece.grup.parent !== o.tel.eceYeri) { o.tel.eceYeri.add(o.ece.grup); o.ece.grup.position.set(0, 0, 0); o.ece.grup.rotation.set(0, 0, 0); } o.ece.grup.visible = true; o.ece.poz('ayakta', 0); o.arayuz.siyahBant(false); o.arayuz.karartma(0);
   }
@@ -62,9 +64,19 @@ export class SahneOynatici {
     const S = this.s!, o = this.o; this.t += dt; const a = adimBul(S, this.t); if (!a) { this.sus(); const f = this.bitince; if (S.ad === 'acilis') this.dur(); else { this.etkin = false; this.tut = true; } f?.(); return; }
     const yeni = a !== this.onceki, f = this.t - a.t; if (yeni) { this.onceki = a; if (a.altyazi) o.arayuz.altyazi(a.altyazi.kim, a.altyazi.metin); else this.sus(); if (a.is?.includes('fotoCevir')) this.donH = 1; if (a.is?.includes('telefonTitre')) o.ses.arayuz('mesaj'); }
     if (a.kamera !== this.kamAd) { this.kamAd = a.kamera; this.kamT = 0; this.kes = true; } this.kamT += dt;
-    { const gv = o.deniz.grup.getObjectByName('govde'), kz = a.kamera === 'gizliKizak' || a.kamera === 'gizliFoto'; o.deniz.grup.visible = a.deniz !== null || kz; if (gv) gv.visible = a.deniz !== null; } if (a.deniz) o.deniz.sahnePozu(a.deniz, this.t); o.ece.grup.visible = a.ece !== null; o.kemal.grup.visible = a.kemal !== null; if (a.ece) o.ece.poz(a.ece, this.t);
+    { const gv = o.deniz.grup.getObjectByName('govde'), kz = a.kamera === 'gizliKizak' || a.kamera === 'gizliFoto'; o.deniz.grup.visible = a.deniz !== null || kz; if (gv) gv.visible = a.deniz !== null; } this.bakislar(S.ad, a, k); if (a.deniz) o.deniz.sahnePozu(a.deniz, this.t); o.ece.grup.visible = a.ece !== null; o.kemal.grup.visible = a.kemal !== null; if (a.ece) o.ece.poz(a.ece, this.t); if (a.kemal) o.kemal.poz(a.kemal, this.t);
     if (S.ad === 'acilis') this.acilis(a, f, dt, k); else this.son(S.ad, a, f, k);
     this.kes = false;
+  }
+  /** Dinleyen konuşana, konuşan dinleyene bakar; söz yoksa gelene ya da kabine. Üç kişide konuşan iki dinleyici arasında gezinir */
+  private bakislar(ad: SahneAdi, a: SahneAdimi, k: Kare) {
+    const { deniz, ece, kemal } = this.o, soz = a.altyazi?.kim ?? null; if (ad === 'acilis') { YB[1].set(k.kabin.x, k.kabin.y - 2.2, k.kabin.z); deniz.canli(a.kamera === 'acilisTelefon' ? YB[1] : null, soz === 'deniz'); ece.canli(null, false); return; }
+    const D = deniz.basYeri(YB[0]), E = ece.basYeri(YB[1]), K = kemal.basYeri(YB[2]), e = a.ece !== null && a.ece !== 'uyu', c = a.kemal !== null && (soz === 'kemal' || a.kemal === 'yuru' || a.kamera === 'sonKizak');
+    if (soz === 'kemal' && a.kamera === 'sonKizak') { this.o.deniz.grup.getWorldPosition(YB[3]); YB[3].y += 0.35; } // "Yadigâr mı bu?": kızağa bakar
+    const gez = Math.sin(this.t * 1.1) > 0.35;
+    deniz.canli(soz === 'kemal' ? K : a.ece !== null ? E : null, soz === 'deniz');
+    ece.canli(soz === 'kemal' || (c && !soz) ? K : D, soz === 'ece' && e);
+    kemal.canli(soz === 'kemal' && a.kamera === 'sonKizak' ? YB[3] : soz === 'ece' || (soz === 'kemal' && gez) ? E : D, soz === 'kemal');
   }
   private bak(px: THREE.Vector3, hx: THREE.Vector3, fov: number) { const k = this.o.S.kam, z = yukseklik(px.x, px.z) + 0.3; if (px.y < z) px.y = z; k.position.copy(px); k.up.set(0, 1, 0); k.lookAt(hx); if (Math.abs(k.fov - fov) > 0.01) { k.fov = fov; k.updateProjectionMatrix(); } }
   private koy(g: THREE.Object3D, s: number, u: number, yon: number, h = 0) { P(s, u, h, v); g.position.copy(v); g.rotation.set(0, -yon, 0); }
@@ -72,13 +84,18 @@ export class SahneOynatici {
   private acilis(a: SahneAdimi, f: number, dt: number, k: Kare) {
     const o = this.o, d = o.gorsel, T = this.t, kab = 9 + (T < 1.8 ? 0 : Math.pow(T - 1.8, 1.35) * 2.6); Object.assign(k.kabin, o.kabin.sDurum(kab, T));
     const yer = (s: number, u: number, yon: number) => { P(s, u, 0, v); d.x = v.x; d.y = v.y; d.z = v.z; d.burun = d.hareketYonu = yon; d.s = s; d.u = u; d.hiz = 0; d.egim = d.yalpa = 0; };
-    if (a.kamera === 'acilisPeron') { const r = kis((T - 1.8) / 2.2, 0, 1); yer(3 + r * 11, 8 + r * 3.4, 0.2); P(25 - T * 0.35, 7.2, 1.0, v); b.set(k.kabin.x, k.kabin.y - 3.6, k.kabin.z); P(10, 10.5, 1.6, p0); b.lerp(p0, 0.5); this.bak(v, b, 46); }
+    if (a.kamera === 'acilisPeron') { const r = kis((T - 1.8) / 2.2, 0, 1); yer(5.2 + r * 8.8, 8.7 + r * 2.7, 0.2 + 0.1 * (1 - r)); P(25 - T * 0.35, 7.2, 1.0, v); b.set(k.kabin.x, k.kabin.y - 3.6, k.kabin.z); P(10, 10.5, 1.6, p0); b.lerp(p0, 0.5); this.bak(v, b, 46); }
     else if (a.kamera === 'acilisTelefon') { yer(17, 10.6, 0.12); P(14.9, 9.9, 1.78, v); v.y += Math.sin(T * 1.3) * 0.015; b.set(k.kabin.x, k.kabin.y - 2.6, k.kabin.z); this.bak(v, b, 33); }
     else {
       const sim = o.sim.d; Object.assign(d, sim); o.tk.sifirla(); o.tk.guncelle(d, 0.016); const kam = o.S.kam; p0.copy(kam.position); q0.copy(kam.quaternion); const fv = kam.fov;
       const w = kar01(0.5, 4, this.kamT), aci = d.burun + 2.35 * (1 - w); v.set(d.x - Math.sin(aci) * (2.5 + w), d.y + 0.75 + w * 0.6, d.z + Math.cos(aci) * (2.5 + w)); b.set(d.x, d.y + 0.72, d.z); this.bak(v, b, 38); kam.position.lerp(p0, w); kam.quaternion.slerp(q0, w); kam.fov = 38 + (fv - 38) * w; kam.updateProjectionMatrix();
     }
     void dt; void f;
+  }
+  /** a'dan b'ye yürütür: önce gittiği yöne bakar, varırken son yönüne döner */
+  private yuru(g: THREE.Object3D, w: number, a: [number, number], c: [number, number], sonYon: number, N: (i: number, s: number, h: number, q: THREE.Vector3) => THREE.Vector3) {
+    N(a[0], a[1], 0, v); N(c[0], c[1], 0, b); const yon = Math.atan2(b.x - v.x, -(b.z - v.z)), q = kar01(0.7, 1, w), fark = Math.atan2(Math.sin(sonYon - yon), Math.cos(sonYon - yon));
+    N(a[0] + (c[0] - a[0]) * w, a[1] + (c[1] - a[1]) * w, 0, v); g.position.copy(v); g.rotation.set(0, -(yon + fark * q), 0);
   }
   private son(ad: SahneAdi, a: SahneAdimi, f: number, k: Kare) {
     const o = this.o, d = o.gorsel, D = this.vardi, y = this.yon, ix = Math.sin(y), iz = -Math.cos(y), sx = -iz, sz = ix; // ileri ve sağ
@@ -90,12 +107,12 @@ export class SahneOynatici {
     istasyonSonen.value = ad === 'acikFark' ? kis((this.t - 0.5) / 2.2, 0, 1) : 0;
     const eg = o.ece.grup, kg = o.kemal.grup;
     if (a.kamera === 'sonMerdiven' || a.kamera === 'sonKaranlik' || ad === 'kilPayi') { const m = MERDIVEN; this.koy(eg, m.s, m.u, yolda(m.s).yon - Math.PI / 2, m.h); }
-    else if (eg.parent === o.S.sahne) { const w = a.ece === 'yuru' ? kis(f / 1.6, 0, 1) : 1; if (a.kamera === 'sonKizak') N(2.5, 1.5, 0, v); else N(6.4 - w * 4.3, 6.4 - w * 1.9, 0, v); eg.position.copy(v); eg.rotation.set(0, -(y + Math.PI + 0.55), 0); }
-    if (a.kemal) { const w = a.kemal === 'yuru' ? kis(f / 2.4, 0, 1) : a.kamera === 'sonKizak' ? 1 : 0; N(5.6 - w * 2.7, 3.6 - w * 3.1, 0, v); kg.position.copy(v); kg.rotation.set(0, -(y + Math.PI + 0.15), 0); }
+    else if (eg.parent === o.S.sahne) { if (a.kamera === 'sonKizak') { N(2.5, 1.5, 0, v); eg.position.copy(v); eg.rotation.set(0, -(y + Math.PI + 0.55), 0); } else this.yuru(eg, yolPayi((this.t - 5.2) / 3.2), [6.4, 6.4], [2.1, 4.5], y + Math.PI + 0.55, N); }
+    if (a.kemal) this.yuru(kg, a.kamera === 'sonKizak' ? 1 : yolPayi((this.t - 7.9) / 3.5, 0.25, 0.35), [5.6, 3.6], [2.9, 0.5], y + Math.PI + 0.15, N);
     switch (a.kamera) {
       case 'sonDurus': N(5.6, 1.7, 0.42, v); b.set(d.x, d.y + 0.75, d.z); this.bak(v, b, 44); break;
       case 'sonKabin': N(-4.6 + this.kamT * 0.1, -2.5, 1.75, v); N(5.5, 3.4, 1.7, b); this.bak(v, b, 44); break;
-      case 'sonKizak': N(-2.7 + this.kamT * 0.12, -1.9 + this.kamT * 0.08, 0.95, v); N(0.5, 0.35, 0.72, b); this.bak(v, b, 42); break;
+      case 'sonKizak': N(-3.5 + this.kamT * 0.14, -2.5 + this.kamT * 0.1, 1.05, v); N(0.5, 0.45, 0.86, b); this.bak(v, b, 44); break;
       case 'sonMerdiven': { const m = MERDIVEN; P(m.s - 1.2, m.u - 5.6, 1.35, v); P(m.s, m.u, m.h + 0.65, b); this.bak(v, b, 36); if (a.deniz) { P(m.s + 1.5, m.u - 1.5, 0, p0); d.x = p0.x; d.y = p0.y; d.z = p0.z; d.burun = yolda(m.s).yon + 1.9; } break; }
       case 'sonKaranlik': { const m = MERDIVEN; P(m.s - 9 + this.kamT * 0.25, m.u - 13, 1.7, v); P(m.s, m.u, 1.6, b); this.bak(v, b, 44); break; }
       case 'gizliKizak': { const e = 1 - kar01(0, 3.4, this.kamT) * 0.35; const bx = Math.sin(d.burun), bz = -Math.cos(d.burun); v.set(d.x - bx * 1.5 * e + bz * -0.35, d.y + 0.62 * e, d.z - bz * 1.5 * e + bx * 0.35); b.set(d.x - bx * 0.5, d.y + 0.2, d.z - bz * 0.5); this.bak(v, b, 30); break; }

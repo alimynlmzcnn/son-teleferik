@@ -78,6 +78,10 @@
 
 /* Hayalet: kabin farkının altında */
 .st-hy { position: absolute; left: 0; right: 0; width: max-content; margin: 0 auto; top: calc(var(--kenar-y) + var(--u) * 3.3); display: flex; align-items: center; gap: .32em; font-size: calc(var(--u) * 1.4); color: var(--gri); }
+/* Koşu içi tek satır: hedef, kabini geçme, ara derece */
+.st-an { position: absolute; left: 0; right: 0; width: max-content; max-width: 90%; margin: 0 auto; top: calc(var(--kenar-y) + var(--u) * 7.2); font-size: calc(var(--u) * 2.3); font-weight: 700; line-height: 1.1; text-align: center; color: var(--kar); -webkit-text-stroke: clamp(2.5px, .13em, 6px) rgb(13 22 44 / .85); paint-order: stroke fill; }
+.st-an.iyi { color: var(--hardal); }
+.st.kontrast .st-an:not(:empty) { background: #0a1122; box-shadow: 0 0 0 calc(var(--u) * .5) #0a1122; -webkit-text-stroke: 0; }
 .st-surus:has(.st-ogren:not([hidden])) .st-hy { visibility: hidden; } /* öğretici balon aynı şeritte durur */
 .st-hy.onde { color: var(--hardal); }
 .st-hy-simge { width: 1.7em; height: 1.32em; overflow: visible; fill: var(--gri); stroke: var(--gece); stroke-width: 2.4; paint-order: stroke; stroke-linejoin: round; filter: drop-shadow(0 0 .1em rgb(13 22 44 / .8)); }
@@ -109,6 +113,7 @@
   .st-zn { --buyume: .02; left: 0; right: 0; margin: 0 auto; transform-origin: 50% 50%; }
   .st-sozler { left: var(--kenar-x); justify-items: center; }
   .st-soz { transform-origin: 50% 100%; }
+  .st-an { top: calc(var(--kenar-y) + var(--u) * 17); font-size: calc(var(--d) * 1.5); }
   .st-hy { left: var(--kenar-x); right: auto; margin: 0; top: calc(var(--kenar-y) + var(--u) * 5.3); transform-origin: 0 50%; }
   .st.dokunmatik .st-hy { top: calc(var(--kenar-y) + var(--u) * 9.5); }
   .st-seri { display: none; }
