@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu';
+import { gecisSuz } from '../render/gecis';
 import type { Kalite, Kare, Sistem } from '../contracts/sahne';
 import type { Yerlesim } from '../contracts/types';
 import { yukseklikTek } from '../track/arazi';
@@ -33,10 +34,7 @@ export async function yapiKur(dunya: DunyaVerisi, kalite: Kalite): Promise<YapiS
     const Y = yazici(bacalar), U = yazici(); for (const n of l) { let on = true; if (n.tur === 'ev') { const i = izdusum(n.x, n.z); on = i.uzaklik - yolda(i.s).en / 2 - n.derinlik! / 2 < (n.s < 3000 ? 14 : 9); } nesneKur(Y, n, on ? 2 : n.s < 3000 ? 1 : 0, on); nesneKur(U, n, 0, on); }
     const o: Bolge = { kure: new THREE.Sphere(), yakin: [], uzak: [], hep: [] }, a = ekle(Y.b.bitir(), kati, true); o.yakin.push(a); o.kure.copy(a.geometry.boundingSphere!); o.uzak.push(ekle(U.b.bitir(), kati, true));
     if (!Y.cam.bos) { o.yakin.push(ekle(Y.cam.bitir(), cam, false)); o.uzak.push(ekle(U.cam.bitir(), cam, false)); } if (!Y.hale.bos) o.hep.push(ekle(Y.hale.bitir(), hale, false, 6));
-    // Çizim aralığı sona itilince three o geçişte çizim göndermez
-    const u = o.uzak[0] as THREE.Mesh, genis = (k: THREE.Camera) => { const q = k as THREE.OrthographicCamera; return q.isOrthographicCamera ? (q.right - q.left > KASKAD_EN ? 2 : 1) : 0; };
-    a.onBeforeRender = (_r, _s, k) => { a.geometry.drawRange.start = genis(k) === 2 ? 1e9 : 0; };
-    u.onBeforeRender = (_r, _s, k) => { u.geometry.drawRange.start = u.userData.vekil && genis(k) !== 2 ? 1e9 : 0; };
+    const u = o.uzak[0] as THREE.Mesh; gecisSuz(a, (en) => en <= KASKAD_EN); gecisSuz(u, (en) => !u.userData.vekil || en > KASKAD_EN);
     if (Y.kumas.ucgen) { const m = ekle(Y.kumas.bitir(), kumas, true); m.geometry.boundingSphere!.radius += 0.6; o.hep.push(m); } bolgeler.push(o); await nefes();
   }
   // Traktör
